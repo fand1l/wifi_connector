@@ -8,6 +8,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -21,22 +22,29 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import app.wmap.R
 import app.wmap.check.InternetResult
 import app.wmap.check.Speed
 import app.wmap.data.KnownPoint
 import app.wmap.shizuku.ShizukuState
 import app.wmap.ui.check.CheckScreen
 import app.wmap.ui.check.CheckUiState
+import app.wmap.ui.kit.LocalDesignKit
+import app.wmap.ui.kit.Tab
 import app.wmap.ui.networks.NetworksActions
 import app.wmap.ui.networks.NetworksScreen
 import app.wmap.ui.networks.NetworksUiState
 import app.wmap.ui.networks.PointDetails
+import app.wmap.ui.networks.PointDetailsSheet
 import app.wmap.ui.networks.PointUi
 import app.wmap.ui.networks.SystemActions
 import app.wmap.ui.networks.buildPointList
 import app.wmap.ui.theme.AppTheme
 import app.wmap.ui.theme.AppThemes
 import app.wmap.ui.theme.ThemeOptions
+import app.wmap.ui.theme.ThemeSheet
 import app.wmap.ui.theme.WMapTheme
 import app.wmap.wifi.Bssid
 import app.wmap.wifi.Security
@@ -90,7 +98,10 @@ class HapticsTest {
     private fun show(theme: AppTheme = AppThemes.Glass, content: @Composable () -> Unit) =
         compose.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides recorder) {
-                WMapTheme(theme, dark = false, isGlassAllowed = true, content)
+                WMapTheme(theme, dark = false, isGlassAllowed = true) {
+                    val haptics = rememberHaptics()
+                    LocalDesignKit.current.Root(TABS, 0, { haptics.select() }, content)
+                }
             }
         }
 
@@ -162,6 +173,32 @@ class HapticsTest {
         PassphraseDialog("STARLINK", {}, {})
     }
 
+    @Test fun `every control of the details sheet vibrates`() = assertEveryTouchVibratesOnce {
+        PointDetailsSheet(PointUi(fresh), canConnect = true, {}, { _, _ -> }, {})
+    }
+
+    @Test fun `every control of the theme sheet vibrates`() = assertEveryTouchVibratesOnce {
+        ThemeSheet(AppThemes.Glass, {}, {})
+    }
+
+    @Test fun `pulling a sheet down closes it with one vibration`() {
+        var isOpen by mutableStateOf(true)
+        show { if (isOpen) PointDetailsSheet(PointUi(fresh), true, {}, { _, _ -> }, { isOpen = false }) }
+        compose.onNodeWithText("Захист").performTouchInput { swipeDown(centerY, centerY + 900f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Захист").assertDoesNotExist()
+        assertEquals(1, played.size)
+    }
+
+    @Test fun `dragging the drop to another tab vibrates once`() {
+        show { List(state) }
+        compose.onNodeWithText("Точки").performTouchInput {
+            swipe(center, center + Offset(width * 1.1f, 0f))
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), played)
+    }
+
     @Test fun `long press vibrates once`() {
         show { List(state) }
         compose.onNodeWithText(fresh.bssid.value).performTouchInput { longClick() }
@@ -182,6 +219,7 @@ class HapticsTest {
     }
 
     private companion object {
+        val TABS = listOf(Tab(R.drawable.ic_tab_wifi, "Точки"), Tab(R.drawable.ic_tab_speed, "Перевірка"))
         const val NOW = 1_000_000L
     }
 }

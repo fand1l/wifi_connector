@@ -2,19 +2,32 @@ package app.wmap.ui
 
 import android.net.Network
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
+import app.wmap.R
 import app.wmap.check.InternetResult
 import app.wmap.check.Speed
 import app.wmap.data.KnownPoint
 import app.wmap.shizuku.ShizukuState
 import app.wmap.ui.check.CheckScreen
 import app.wmap.ui.check.CheckUiState
+import app.wmap.ui.kit.LocalDesignKit
+import app.wmap.ui.kit.Tab
 import app.wmap.ui.networks.NetworksActions
 import app.wmap.ui.networks.NetworksScreen
 import app.wmap.ui.networks.NetworksUiState
@@ -22,11 +35,8 @@ import app.wmap.ui.networks.PointDetails
 import app.wmap.ui.networks.PointUi
 import app.wmap.ui.networks.SystemActions
 import app.wmap.ui.networks.buildPointList
-import app.wmap.ui.theme.AppSurfaces
 import app.wmap.ui.theme.AppTheme
 import app.wmap.ui.theme.AppThemes
-import app.wmap.ui.theme.LocalAppSurfaces
-import app.wmap.ui.theme.MaterialSurfaces
 import app.wmap.ui.theme.ThemeOptions
 import app.wmap.ui.theme.WMapTheme
 import app.wmap.wifi.Bssid
@@ -85,8 +95,14 @@ class ScreensTest {
     private fun show(
         dark: Boolean = false,
         theme: AppTheme = AppThemes.Dynamic,
+        isGlassAllowed: Boolean = true,
+        tab: Int = 0,
         content: @Composable () -> Unit,
-    ) = compose.setContent { WMapTheme(theme, dark, isGlassAllowed = true, content) }
+    ) = compose.setContent {
+        WMapTheme(theme, dark, isGlassAllowed) {
+            LocalDesignKit.current.Root(TABS, tab, {}, content)
+        }
+    }
 
     private fun shot(name: String) =
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
@@ -96,7 +112,8 @@ class ScreensTest {
         actions: NetworksActions = object : NetworksActions {},
         dark: Boolean = false,
         theme: AppTheme = AppThemes.Dynamic,
-    ) = show(dark, theme) {
+        isGlassAllowed: Boolean = true,
+    ) = show(dark, theme, isGlassAllowed) {
         NetworksScreen(state, NOW, false, actions, SystemActions(), onCheck = {}, onChooseTheme = {})
     }
 
@@ -104,7 +121,8 @@ class ScreensTest {
         state: NetworksUiState,
         check: CheckUiState,
         theme: AppTheme = AppThemes.Dynamic,
-    ) = show(theme = theme) {
+        dark: Boolean = false,
+    ) = show(dark, theme, tab = 1) {
         CheckScreen(state, check, NOW, object : NetworksActions {}, {}, {}, {}, {}, {})
     }
 
@@ -192,7 +210,11 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "w400dp-h560dp-xhdpi")
     fun `glass finish button floats over the cards`() {
-        showCheck(state(), CheckUiState(InternetResult.Online(38)), AppThemes.Glass)
+        showCheck(
+            state(on = fresh).copy(pinned = listOf(profile)),
+            CheckUiState(InternetResult.Online(38)),
+            AppThemes.Glass,
+        )
         shot("glass_check_small")
     }
 
@@ -210,17 +232,73 @@ class ScreensTest {
         shot("glass_check")
     }
 
-    @Test fun `glass turns into solid Material when Android forbids it`() {
-        var surfaces: AppSurfaces? = null
+    @Test fun `glass is opaque when Android forbids transparency`() {
+        showList(state(), theme = AppThemes.Glass, isGlassAllowed = false)
+        shot("glass_solid")
+    }
+
+    @Test fun `theme sheet explains why glass is opaque`() {
+        show(theme = AppThemes.Glass) { ThemeOptions(AppThemes.Glass, {}, isGlassAllowed = false) }
+        compose.onNodeWithText("Зараз скло непрозоре", substring = true).assertExists()
+    }
+
+    @Test fun `glass sheet with details closes by its button`() {
+        showList(state(), theme = AppThemes.Glass)
+        compose.onNodeWithContentDescription("Деталі точки Робочий").performClick()
+        shot("glass_sheet")
+        compose.onNodeWithText("Захист").assertExists()
+        compose.onAllNodesWithContentDescription("Закрити").onLast().performClick()
+        compose.onNodeWithText("Захист").assertDoesNotExist()
+    }
+
+    @Test fun `glass sheet in dark theme`() {
+        showList(state(), dark = true, theme = AppThemes.Glass)
+        compose.onNodeWithContentDescription("Деталі точки Робочий").performClick()
+        shot("glass_sheet_dark")
+    }
+
+    @Test fun `glass check in dark theme`() {
+        val connected = ConnectState.Connected(ConnectTarget(profile, fresh.bssid))
+        showCheck(
+            state(on = fresh).copy(connect = connected, pinned = listOf(profile)),
+            CheckUiState(InternetResult.Online(38), Speed(212.4, 24.6)),
+            AppThemes.Glass,
+            dark = true,
+        )
+        shot("glass_check_dark")
+    }
+
+    @Test fun `glass alert asks for a password`() {
+        var entered: String? = null
+        show(theme = AppThemes.Glass) {
+            NetworksScreen(state(), NOW, false, object : NetworksActions {}, SystemActions(), {}, {})
+            PassphraseDialog("Сусід", { entered = it }, {})
+        }
+        compose.onNodeWithText("Продовжити").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("12345678")
+        shot("glass_alert")
+        compose.onNodeWithText("Продовжити").performClick()
+        assertEquals("12345678", entered)
+    }
+
+    @Test fun `glass tabs switch screens`() {
+        var tab by mutableIntStateOf(0)
         compose.setContent {
-            WMapTheme(AppThemes.Glass, dark = false, isGlassAllowed = false) {
-                surfaces = LocalAppSurfaces.current
-                ThemeOptions(AppThemes.Glass, {}, isGlassAllowed = false)
+            WMapTheme(AppThemes.Glass, dark = false, isGlassAllowed = true) {
+                LocalDesignKit.current.Root(TABS, tab, { tab = it }) {
+                    NetworksScreen(state(), NOW, false, object : NetworksActions {}, SystemActions(), {}, {})
+                }
             }
         }
-        compose.onNodeWithText("Зараз скло замінено", substring = true).assertExists()
-        assertEquals(MaterialSurfaces, surfaces)
-        shot("themes_glass_off")
+        compose.onNodeWithText("Перевірка").performClick()
+        compose.waitForIdle()
+        assertEquals(1, tab)
+        // The drop itself can be dragged back to the first tab.
+        compose.onNodeWithText("Перевірка").performTouchInput {
+            swipe(center, center - Offset(width * 1.1f, 0f))
+        }
+        compose.waitForIdle()
+        assertEquals(0, tab)
     }
 
     @Test fun `picking a theme reports it`() {
@@ -232,6 +310,7 @@ class ScreensTest {
     }
 
     private companion object {
+        val TABS = listOf(Tab(R.drawable.ic_tab_wifi, "Точки"), Tab(R.drawable.ic_tab_speed, "Перевірка"))
         const val NOW = 1_000_000L
     }
 }

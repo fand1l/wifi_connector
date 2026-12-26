@@ -9,10 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -22,20 +18,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.wmap.R
 import app.wmap.shizuku.ShizukuState
-import app.wmap.ui.AppScreen
 import app.wmap.ui.ConnectCard
 import app.wmap.ui.Haptics
 import app.wmap.ui.Notice
-import app.wmap.ui.NoticeIcon
 import app.wmap.ui.ageLabel
+import app.wmap.ui.kit.Action
+import app.wmap.ui.kit.IconAction
+import app.wmap.ui.kit.LocalDesignKit
 import app.wmap.ui.label
 import app.wmap.ui.rememberHaptics
 import app.wmap.wifi.Bssid
@@ -65,29 +59,30 @@ fun NetworksScreen(
 ) {
     var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
     val haptics = rememberHaptics()
+    val kit = LocalDesignKit.current
 
-    AppScreen(
+    kit.Screen(
         title = stringResource(R.string.networks_title),
         snackbar = snackbar,
         modifier = modifier,
         subtitle = state.lastSeenAtElapsedMs
             ?.let { stringResource(R.string.networks_updated, ageLabel(nowElapsedMs - it)) }
             ?: stringResource(R.string.networks_never_scanned),
-        actions = {
-            IconButton(haptics.tap(onChooseTheme)) {
-                Icon(painterResource(R.drawable.ic_palette), stringResource(R.string.theme_title))
-            }
-            IconButton(haptics.tap(actions::onRefresh), enabled = !state.local.isScanning) {
-                if (state.local.isScanning) {
-                    LoadingIndicator(Modifier.size(32.dp))
-                } else {
-                    Icon(
-                        painterResource(R.drawable.ic_refresh),
-                        stringResource(R.string.networks_refresh),
-                    )
-                }
-            }
-        },
+        onBack = null,
+        actions = listOf(
+            IconAction(
+                R.drawable.ic_palette,
+                stringResource(R.string.theme_title),
+                onClick = haptics.tap(onChooseTheme),
+            ),
+            IconAction(
+                R.drawable.ic_refresh,
+                stringResource(R.string.networks_refresh),
+                isBusy = state.local.isScanning,
+                onClick = haptics.tap(actions::onRefresh),
+            ),
+        ),
+        bottomBar = null,
     ) { insets ->
         val onRowClick = { item: PointUi ->
             if (state.canConnect && item.canConnect) {
@@ -104,12 +99,14 @@ fun NetworksScreen(
                 top = insets.calculateTopPadding(),
                 bottom = insets.calculateBottomPadding() + 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(kit.rowGap),
         ) {
             notices(state, isPermissionBlocked, actions, system, haptics, onCheck)
 
             state.list.current?.let { current ->
-                item(key = "current-header") { Header(stringResource(R.string.networks_current)) }
+                item(key = "current-header") {
+                    kit.Header(stringResource(R.string.networks_current), Modifier)
+                }
                 item(key = "current") {
                     PointRow(
                         item = current,
@@ -124,7 +121,7 @@ fun NetworksScreen(
             }
             state.list.groups.forEach { group ->
                 item(key = "header-${group.ssid.hex}") {
-                    Header(group.ssid.label(), Modifier.animateItem())
+                    kit.Header(group.ssid.label(), Modifier.animateItem())
                 }
                 itemsIndexed(group.points, key = { _, item -> item.point.bssid.value }) { index, item ->
                     PointRow(
@@ -179,18 +176,6 @@ fun NetworksUiState.nameOf(bssid: Bssid): String =
         ?: working?.takeIf { it.bssid == bssid.value }?.name
         ?: bssid.value
 
-@Composable
-private fun Header(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier
-            .padding(start = 8.dp, top = 20.dp, bottom = 8.dp)
-            .semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
 private fun LazyListScope.notices(
     state: NetworksUiState,
     isPermissionBlocked: Boolean,
@@ -220,12 +205,14 @@ private fun LazyListScope.notices(
                     title = stringResource(R.string.pinned_title, profile.ssid.text),
                     text = stringResource(R.string.pinned_text),
                     modifier = spaced.animateItem(),
-                    leading = { NoticeIcon(R.drawable.ic_link_off) },
-                    actions = {
-                        Button(haptics.tap { actions.onUnpin(profile) }, enabled = state.canConnect) {
-                            Text(stringResource(R.string.pinned_action))
-                        }
-                    },
+                    icon = R.drawable.ic_link_off,
+                    actions = listOf(
+                        Action(
+                            stringResource(R.string.pinned_action),
+                            isEnabled = state.canConnect,
+                            onClick = haptics.tap { actions.onUnpin(profile) },
+                        ),
+                    ),
                 )
             }
         }
@@ -236,18 +223,20 @@ private fun LazyListScope.notices(
                 title = stringResource(R.string.permission_title),
                 text = stringResource(R.string.permission_text),
                 modifier = spaced,
-                leading = { NoticeIcon(R.drawable.ic_wifi) },
-                actions = {
+                icon = R.drawable.ic_wifi,
+                actions = listOf(
                     if (isPermissionBlocked) {
-                        Button(haptics.tap(system.onOpenAppSettings)) {
-                            Text(stringResource(R.string.permission_settings))
-                        }
+                        Action(
+                            stringResource(R.string.permission_settings),
+                            onClick = haptics.tap(system.onOpenAppSettings),
+                        )
                     } else {
-                        Button(haptics.tap(system.onRequestLocationPermission)) {
-                            Text(stringResource(R.string.permission_action))
-                        }
-                    }
-                },
+                        Action(
+                            stringResource(R.string.permission_action),
+                            onClick = haptics.tap(system.onRequestLocationPermission),
+                        )
+                    },
+                ),
             )
         }
 
@@ -256,12 +245,13 @@ private fun LazyListScope.notices(
                 title = stringResource(R.string.location_title),
                 text = stringResource(R.string.location_text),
                 modifier = spaced,
-                leading = { NoticeIcon(R.drawable.ic_wifi_off) },
-                actions = {
-                    Button(haptics.tap(system.onOpenLocationSettings)) {
-                        Text(stringResource(R.string.permission_settings))
-                    }
-                },
+                icon = R.drawable.ic_wifi_off,
+                actions = listOf(
+                    Action(
+                        stringResource(R.string.permission_settings),
+                        onClick = haptics.tap(system.onOpenLocationSettings),
+                    ),
+                ),
             )
         }
     }
@@ -271,10 +261,13 @@ private fun LazyListScope.notices(
                 title = stringResource(R.string.wifi_title),
                 text = stringResource(R.string.wifi_text),
                 modifier = spaced,
-                leading = { NoticeIcon(R.drawable.ic_wifi_off) },
-                actions = {
-                    Button(haptics.tap(system.onOpenWifiPanel)) { Text(stringResource(R.string.wifi_action)) }
-                },
+                icon = R.drawable.ic_wifi_off,
+                actions = listOf(
+                    Action(
+                        stringResource(R.string.wifi_action),
+                        onClick = haptics.tap(system.onOpenWifiPanel),
+                    ),
+                ),
             )
         }
     }
@@ -332,8 +325,10 @@ private fun ShizukuNotice(
         title = stringResource(content.title),
         text = stringResource(content.text),
         modifier = modifier,
-        leading = { NoticeIcon(R.drawable.ic_terminal) },
-        actions = { Button(haptics.tap(content.onAction)) { Text(stringResource(content.action)) } },
+        icon = R.drawable.ic_terminal,
+        actions = listOf(
+            Action(stringResource(content.action), onClick = haptics.tap(content.onAction)),
+        ),
     )
 }
 

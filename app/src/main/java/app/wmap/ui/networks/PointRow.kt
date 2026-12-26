@@ -5,22 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.wmap.R
-import app.wmap.ui.SignalBars
 import app.wmap.ui.ageLabel
 import app.wmap.ui.channelLabel
+import app.wmap.ui.kit.IconAction
+import app.wmap.ui.kit.LocalDesignKit
 import app.wmap.ui.label
 import app.wmap.ui.rememberHaptics
 import app.wmap.wifi.Security
@@ -40,60 +37,37 @@ fun PointRow(
     isCurrent: Boolean = false,
 ) {
     val haptics = rememberHaptics()
-    val scheme = MaterialTheme.colorScheme
-    val shapes = ListItemDefaults.segmentedShapes(index, count)
-    val colors = ListItemDefaults.segmentedColors(
-        containerColor = if (isCurrent) scheme.primaryContainer else scheme.surfaceContainer,
+    val kit = LocalDesignKit.current
+    val name = item.name ?: item.point.bssid.value
+    kit.ListRow(
+        index = index,
+        count = count,
+        modifier = modifier,
+        isCurrent = isCurrent,
+        onClick = onClick?.let(haptics::tap),
+        onLongClick = onDetails,
+        details = onDetails?.let {
+            IconAction(
+                R.drawable.ic_info,
+                stringResource(R.string.point_details, name),
+                onClick = haptics.tap(it),
+            )
+        },
+        leading = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                kit.Signal(item.point.rssiDbm)
+                Text(
+                    stringResource(R.string.point_signal, item.point.rssiDbm),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        },
+        supporting = { PointFacts(item, nowElapsedMs) },
+        title = { PointTitle(item, isCurrent) },
     )
-    val leading = @Composable { Signal(item.point.rssiDbm) }
-    val supporting = @Composable { PointFacts(item, nowElapsedMs) }
-    val content = @Composable { PointTitle(item, isCurrent) }
-    if (onClick == null) {
-        SegmentedListItem(
-            shapes = shapes,
-            modifier = modifier,
-            colors = colors,
-            leadingContent = leading,
-            supportingContent = supporting,
-            content = content,
-        )
-    } else {
-        SegmentedListItem(
-            onClick = haptics.tap(onClick),
-            shapes = shapes,
-            modifier = modifier,
-            colors = colors,
-            onLongClick = onDetails,
-            leadingContent = leading,
-            trailingContent = onDetails?.let { { DetailsButton(item, haptics.tap(it)) } },
-            supportingContent = supporting,
-            content = content,
-        )
-    }
-}
-
-@Composable
-private fun Signal(rssiDbm: Int) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        SignalBars(rssiDbm)
-        Text(
-            stringResource(R.string.point_signal, rssiDbm),
-            style = MaterialTheme.typography.labelSmall,
-        )
-    }
-}
-
-@Composable
-private fun DetailsButton(item: PointUi, onClick: () -> Unit) {
-    IconButton(onClick) {
-        Icon(
-            painterResource(R.drawable.ic_more_vert),
-            stringResource(R.string.point_details, item.name ?: item.point.bssid.value),
-        )
-    }
 }
 
 @Composable
@@ -133,7 +107,7 @@ private fun PointTitle(item: PointUi, isCurrent: Boolean) {
         }
         Text(
             point.bssid.value,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = LocalDesignKit.current.bssidFont,
             style = MaterialTheme.typography.bodyLarge,
         )
     }

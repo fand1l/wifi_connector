@@ -15,6 +15,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.platform.LocalContext
 import app.wmap.R
+import app.wmap.ui.kit.DesignKit
+import app.wmap.ui.kit.LocalDesignKit
+import app.wmap.ui.kit.MaterialKit
+import app.wmap.ui.kit.glass.GlassKit
+import app.wmap.ui.kit.glass.GlassTypography
+import app.wmap.ui.kit.glass.LocalIsGlassSolid
+import app.wmap.ui.kit.glass.glassColors
 
 /** Everything that makes one theme different from another. Screens read only `MaterialTheme`. */
 @Immutable
@@ -27,7 +34,7 @@ class AppTheme(
     val typography: Typography = Typography(),
     val shapes: Shapes = Shapes(),
     val motion: MotionScheme = MotionScheme.expressive(),
-    val surfaces: AppSurfaces = MaterialSurfaces,
+    val kit: DesignKit = MaterialKit,
 )
 
 object AppThemes {
@@ -46,12 +53,9 @@ object AppThemes {
         id = "glass",
         title = R.string.theme_glass,
         description = R.string.theme_glass_text,
-        colors = { context, dark ->
-            val colors = wallpaperColors(context, dark)
-            // Grey cards look dirty on the coloured background of this theme.
-            if (dark) colors else colors.copy(surfaceContainer = colors.surfaceContainerLowest)
-        },
-        surfaces = GlassSurfaces,
+        colors = { _, dark -> glassColors(dark) },
+        typography = GlassTypography,
+        kit = GlassKit,
     )
 
     val all = listOf(Dynamic, Glass)
@@ -66,14 +70,16 @@ fun WMapTheme(
     isGlassAllowed: Boolean = rememberGlassAllowed(),
     content: @Composable () -> Unit,
 ) {
-    // Never a paler imitation of glass: when it is not allowed, the app is plain Material.
-    val shown = if (theme == AppThemes.Glass && !isGlassAllowed) AppThemes.Dynamic else theme
     MaterialExpressiveTheme(
-        colorScheme = shown.colors(LocalContext.current, dark),
-        motionScheme = shown.motion,
-        shapes = shown.shapes,
-        typography = shown.typography,
+        colorScheme = theme.colors(LocalContext.current, dark),
+        motionScheme = theme.motion,
+        shapes = theme.shapes,
+        typography = theme.typography,
     ) {
-        CompositionLocalProvider(LocalAppSurfaces provides shown.surfaces, content = content)
+        CompositionLocalProvider(
+            LocalDesignKit provides theme.kit,
+            LocalIsGlassSolid provides !isGlassAllowed,
+            content = content,
+        )
     }
 }
