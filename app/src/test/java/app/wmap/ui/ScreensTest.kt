@@ -1,0 +1,161 @@
+package app.wmap.ui
+
+import android.net.Network
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import app.wmap.check.InternetResult
+import app.wmap.check.Speed
+import app.wmap.data.KnownPoint
+import app.wmap.shizuku.ShizukuState
+import app.wmap.ui.check.CheckScreen
+import app.wmap.ui.check.CheckUiState
+import app.wmap.ui.networks.NetworksActions
+import app.wmap.ui.networks.NetworksScreen
+import app.wmap.ui.networks.NetworksUiState
+import app.wmap.ui.networks.PointDetails
+import app.wmap.ui.networks.PointUi
+import app.wmap.ui.networks.SystemActions
+import app.wmap.ui.networks.buildPointList
+import app.wmap.ui.theme.WMapTheme
+import app.wmap.wifi.Bssid
+import app.wmap.wifi.Security
+import app.wmap.wifi.Ssid
+import app.wmap.wifi.connect.ConnectState
+import app.wmap.wifi.connect.ConnectTarget
+import app.wmap.wifi.connect.WifiProfile
+import app.wmap.wifi.scan.AccessPoint
+import app.wmap.wifi.scan.WifiConnection
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowNetwork
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class, qualifiers = "w400dp-h880dp-xhdpi")
+class ScreensTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val network: Network = ShadowNetwork.newInstance(1)
+    private val ssid = Ssid.ofText("STARLINK")
+    private val profile = WifiProfile(ssid, Security.OPEN)
+
+    private fun point(
+        bssid: String, mhz: Int, rssi: Int,
+        name: Ssid = ssid, security: Security = Security.OPEN, seen: Long = NOW - 2_000,
+    ) = AccessPoint(name, Bssid.parse(bssid)!!, mhz, rssi, security, seen)
+
+    private val working = point("74:24:9f:00:00:01", 5180, -48)
+    private val fresh = point("74:24:9f:11:22:33", 5745, -52)
+    private val scanned = listOf(
+        working,
+        point("76:24:9f:00:00:02", 2412, -60),
+        fresh,
+        point("76:24:9f:11:22:34", 2437, -71, seen = NOW - 95_000),
+        point("a0:b1:c2:00:11:22", 5955, -81, Ssid.ofText("Сусід 🛰"), Security.WPA3),
+        point("a0:b1:c2:55:11:22", 2462, -86, Ssid("")),
+    )
+    private val known =
+        listOf(KnownPoint(working.bssid.value, ssid.hex, Security.OPEN, "Робочий", true))
+
+    private fun state(on: AccessPoint = working) = NetworksUiState(
+        list = buildPointList(scanned, WifiConnection(network, on, emptySet()), known),
+        lastSeenAtElapsedMs = NOW - 2_000,
+        working = known.single(),
+        connection = WifiConnection(network, on, emptySet()),
+    )
+
+    private fun show(dark: Boolean = false, content: @Composable () -> Unit) =
+        compose.setContent { WMapTheme(dark = dark, content = content) }
+
+    private fun shot(name: String) =
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+
+    private fun showList(
+        state: NetworksUiState,
+        actions: NetworksActions = object : NetworksActions {},
+        dark: Boolean = false,
+    ) = show(dark) {
+        NetworksScreen(state, NOW, false, actions, SystemActions(), onCheck = {})
+    }
+
+    private fun showCheck(state: NetworksUiState, check: CheckUiState) = show {
+        CheckScreen(state, check, NOW, object : NetworksActions {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun `tapping a point connects to exactly that BSSID`() {
+        var tapped: AccessPoint? = null
+        showList(state(), object : NetworksActions {
+            override fun onConnect(point: AccessPoint) { tapped = point }
+        })
+        compose.onNodeWithText("74:24:9f:11:22:33").performClick()
+        assertEquals(fresh, tapped)
+        shot("list")
+    }
+
+    @Test fun `list in dark theme`() {
+        showList(state(), dark = true)
+        shot("list_dark")
+    }
+
+    @Test fun `without Shizuku a tap opens details instead of connecting`() {
+        var tapped: AccessPoint? = null
+        showList(state().copy(shizuku = ShizukuState.NOT_RUNNING), object : NetworksActions {
+            override fun onConnect(point: AccessPoint) { tapped = point }
+        })
+        shot("list_no_shizuku")
+        compose.onNodeWithText("74:24:9f:11:22:33").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Підключитися").assertIsNotEnabled()
+        assertEquals(null, tapped)
+    }
+
+    @Test fun `wrong point is an error with the actual BSSID`() {
+        showList(
+            state().copy(
+                connect = ConnectState.WrongPoint(
+                    ConnectTarget(profile, fresh.bssid), working.bssid,
+                ),
+                pinned = listOf(profile),
+            ),
+        )
+        compose.onNodeWithText("Замість 74:24:9f:11:22:33 зараз Робочий.").assertExists()
+        shot("list_wrong_point")
+    }
+
+    @Test fun `point details`() {
+        show { PointDetails(PointUi(fresh), canConnect = true, {}, { _, _ -> }) }
+        shot("details")
+    }
+
+    @Test fun `check of a new router`() {
+        val connected = ConnectState.Connected(ConnectTarget(profile, fresh.bssid))
+        showCheck(
+            state(on = fresh).copy(connect = connected, pinned = listOf(profile)),
+            CheckUiState(InternetResult.Online(38), Speed(212.4, 24.6)),
+        )
+        compose.onNodeWithText("Телефон обрав іншу точку").assertDoesNotExist()
+        shot("check")
+    }
+
+    @Test fun `check warns when the phone has moved to another router`() {
+        val connected = ConnectState.Connected(ConnectTarget(profile, fresh.bssid))
+        showCheck(state(on = working).copy(connect = connected), CheckUiState(InternetResult.Offline))
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.onNodeWithText("Телефон обрав іншу точку").assertExists()
+        shot("check_moved")
+    }
+
+    private companion object {
+        const val NOW = 1_000_000L
+    }
+}

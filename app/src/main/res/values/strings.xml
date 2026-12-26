@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">w_map</string>
+
+    <string name="networks_title">Точки доступу</string>
+    <string name="networks_never_scanned">Ще не сканували</string>
+    <string name="networks_updated">Дані: %s</string>
+    <string name="networks_refresh">Сканувати</string>
+    <string name="networks_scan_refused">Android поки не дозволяє сканувати частіше, показано попередні дані</string>
+    <string name="networks_empty">Точок не знайдено</string>
+    <string name="networks_current">Зараз підключено</string>
+    <string name="networks_hidden">Прихована мережа</string>
+    <string name="age_now">щойно</string>
+    <string name="age_seconds">%d с тому</string>
+    <string name="age_minutes">%d хв тому</string>
+
+    <string name="point_channel">%1$s ГГц · канал %2$d</string>
+    <string name="point_frequency">%d МГц</string>
+    <string name="point_signal">%d dBm</string>
+    <string name="point_seen">помічено %s</string>
+    <string name="point_same_router">ймовірно, один роутер з %s</string>
+    <string name="point_details">Деталі точки %s</string>
+    <string name="point_connect">Підключитися</string>
+    <string name="band_2_4">2,4</string>
+    <string name="band_5">5</string>
+    <string name="band_6">6</string>
+    <string name="security_open">Відкрита</string>
+    <string name="security_owe">Відкрита, шифрована (OWE)</string>
+    <string name="security_wpa2">WPA2</string>
+    <string name="security_wpa3">WPA3</string>
+    <string name="security_unsupported">Захист не підтримується</string>
+
+    <string name="details_bssid">BSSID</string>
+    <string name="details_channel">Канал</string>
+    <string name="details_signal">Сигнал</string>
+    <string name="details_security">Захист</string>
+    <string name="details_copy">Скопіювати BSSID</string>
+    <string name="details_name">Назва точки</string>
+    <string name="details_working">Мій робочий роутер</string>
+    <string name="details_working_hint">До нього повертатиме кнопка після перевірки</string>
+    <string name="details_working_default_name">Робочий</string>
+    <string name="details_save">Зберегти</string>
+    <string name="details_hidden_hint">До прихованої мережі підключитися звідси не можна: невідома її назва.</string>
+    <string name="details_unsupported_hint">Команда підключення не підтримує цей тип захисту.</string>
+    <string name="details_shizuku_hint">Для підключення потрібен Shizuku.</string>
+
+    <string name="permission_title">Потрібна точна геолокація</string>
+    <string name="permission_text">Android показує точки доступу лише додаткам із цим дозволом. Місце w_map не визначає і нікуди не надсилає.</string>
+    <string name="permission_action">Дозволити</string>
+    <string name="permission_settings">Відкрити налаштування</string>
+    <string name="location_title">Увімкніть геолокацію</string>
+    <string name="location_text">Без неї Android не віддає результати сканування.</string>
+    <string name="wifi_title">Wi-Fi вимкнено</string>
+    <string name="wifi_text">Список може бути неповним або застарілим.</string>
+    <string name="wifi_action">Увімкнути</string>
+
+    <string name="shizuku_not_installed_title">Shizuku не встановлено</string>
+    <string name="shizuku_not_installed_text">Список працює, але підключитися до обраної точки без Shizuku не можна.</string>
+    <string name="shizuku_not_installed_action">Завантажити</string>
+    <string name="shizuku_not_running_title">Shizuku не запущено</string>
+    <string name="shizuku_not_running_text">Після перезавантаження телефона його треба запустити знову.</string>
+    <string name="shizuku_not_running_action">Відкрити Shizuku</string>
+    <string name="shizuku_no_permission_title">Shizuku чекає на дозвіл</string>
+    <string name="shizuku_no_permission_text">Дозвольте w_map виконувати команди Wi-Fi.</string>
+    <string name="shizuku_no_permission_action">Дозволити</string>
+    <string name="shizuku_denied_title">Доступ до Shizuku заборонено</string>
+    <string name="shizuku_denied_text">Увімкніть w_map у списку дозволених додатків Shizuku.</string>
+
+    <string name="pinned_title">Мережу %s прив’язано до однієї точки</string>
+    <string name="pinned_text">Поки перевірку не завершено, телефон не підключатиметься сам до інших точок із цією назвою.</string>
+    <string name="pinned_action">Зняти прив’язку</string>
+    <string name="pinned_failed">Не вдалося зняти прив’язку. %s</string>
+    <string name="pinned_released">Прив’язку знято</string>
+
+    <string name="connect_leaving">Залишаємо поточну точку…</string>
+    <string name="connect_connecting">Підключаємося до %s…</string>
+    <string name="connect_restarting">Перезапускаємо Wi-Fi, щоб змінити точку…</string>
+    <string name="connect_done">Підключено до %s</string>
+    <string name="connect_wrong">Телефон обрав іншу точку</string>
+    <string name="connect_wrong_text">Замість %1$s зараз %2$s.</string>
+    <string name="connect_wrong_unknown">невідома точка</string>
+    <string name="connect_timeout">Не вдалося підключитися до %s</string>
+    <string name="connect_timeout_text">Точка не відповіла вчасно. Підійдіть ближче або перевірте пароль.</string>
+    <string name="connect_failed">Підключення не виконано</string>
+    <string name="connect_shell_lost">Shizuku перестав відповідати.</string>
+    <string name="connect_not_supported">Команда cmd wifi на цьому телефоні не має потрібних опцій.</string>
+    <string name="connect_rejected">Android відхилив команду: %s</string>
+    <string name="connect_cancel">Скасувати</string>
+    <string name="connect_retry">Спробувати ще раз</string>
+    <string name="connect_dismiss">Закрити</string>
+    <string name="connect_check">Перевірити</string>
+
+    <string name="passphrase_title">Пароль мережі %s</string>
+    <string name="passphrase_text">Пароль не зберігається у w_map.</string>
+    <string name="passphrase_label">Пароль</string>
+    <string name="passphrase_confirm">Продовжити</string>
+
+    <string name="back">Назад</string>
+    <string name="check_title">Перевірка точки</string>
+    <string name="check_disconnected">Wi-Fi зараз не підключено</string>
+    <string name="check_open_starlink">Відкрити Starlink</string>
+    <string name="check_internet">Інтернет через Wi-Fi</string>
+    <string name="check_internet_running">Перевіряємо…</string>
+    <string name="check_internet_ok">Працює, затримка %d мс</string>
+    <string name="check_internet_portal">Мережа вимагає входу через сторінку</string>
+    <string name="check_internet_none">Немає доступу до інтернету</string>
+    <string name="check_again">Ще раз</string>
+    <string name="check_speed">Швидкість</string>
+    <string name="check_speed_hint">Тест витратить до %d МБ через Cloudflare</string>
+    <string name="check_speed_start">Виміряти</string>
+    <string name="check_speed_stop">Зупинити</string>
+    <string name="check_speed_down">↓ %s Мбіт/с</string>
+    <string name="check_speed_up">↑ %s Мбіт/с</string>
+    <string name="check_speed_failed">Тест перервався: немає зв’язку з сервером</string>
+    <string name="check_return">Завершити і повернутися на %s</string>
+    <string name="check_finish">Завершити перевірку</string>
+    <string name="check_no_working">Щоб повертатися одним натисканням, позначте свій роутер у деталях точки.</string>
+</resources>
