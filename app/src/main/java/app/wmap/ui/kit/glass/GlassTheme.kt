@@ -12,17 +12,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.wmap.R
 
-/** System colours of iOS 26. Secondary text is darker than there, to stay readable. */
+/**
+ * Close to the system colours of iOS 26, with more contrast: text lies on glass over a wallpaper.
+ * Primary fills buttons, secondary is the same blue for icons and text on glass.
+ * The surfaces are seen only when glass is opaque.
+ */
 fun glassColors(isDark: Boolean): ColorScheme = if (isDark) {
     darkColorScheme(
-        primary = Color(0xFF0091FF),
+        primary = Color(0xFF0A7CFF),
+        secondary = Color(0xFF78CAFF),
         onPrimary = Color.White,
-        surface = Color.Black,
+        surface = Color(0xFF0B0B10),
         background = Color.Black,
         onSurface = Color.White,
         onBackground = Color.White,
-        onSurfaceVariant = Color(0xFFA0A0A8),
-        tertiary = Color(0xFFA0A0A8),
+        onSurfaceVariant = Color(0xFFD0D0DA),
+        tertiary = Color(0xFFD0D0DA),
         surfaceContainer = Color(0xFF1C1C1E),
         error = Color(0xFFFF4245),
         outline = Color(0xFF636366),
@@ -30,14 +35,15 @@ fun glassColors(isDark: Boolean): ColorScheme = if (isDark) {
     )
 } else {
     lightColorScheme(
-        primary = Color(0xFF0088FF),
+        primary = Color(0xFF006FE6),
+        secondary = Color(0xFF0050AE),
         onPrimary = Color.White,
         surface = Color(0xFFF2F2F7),
         background = Color(0xFFF2F2F7),
         onSurface = Color.Black,
         onBackground = Color.Black,
-        onSurfaceVariant = Color(0xFF6C6C72),
-        tertiary = Color(0xFF6C6C72),
+        onSurfaceVariant = Color(0xFF45454F),
+        tertiary = Color(0xFF45454F),
         surfaceContainer = Color.White,
         error = Color(0xFFFF383C),
         outline = Color(0xFFAEAEB2),

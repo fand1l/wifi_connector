@@ -123,6 +123,6 @@
     <string name="theme_dynamic">Material</string>
     <string name="theme_dynamic_text">Кольори ваших шпалер, суцільні поверхні</string>
     <string name="theme_glass">Рідке скло</string>
-    <string name="theme_glass_text">Вигляд як в iOS: вкладки, кнопки й панелі зі скла</string>
-    <string name="theme_glass_off">Зараз скло непрозоре: Android вимкнув розмиття (наприклад, в енергозбереженні) або ввімкнено підвищений контраст.</string>
+    <string name="theme_glass_text">Вигляд як в iOS 26: прозоре скло на кольоровому тлі</string>
+    <string name="theme_glass_off">Зараз скло непрозоре, бо в Android увімкнено підвищений контраст.</string>
 </resources>

@@ -26,6 +26,7 @@ import app.wmap.data.KnownPoint
 import app.wmap.shizuku.ShizukuState
 import app.wmap.ui.check.CheckScreen
 import app.wmap.ui.check.CheckUiState
+import app.wmap.ui.kit.IconAction
 import app.wmap.ui.kit.LocalDesignKit
 import app.wmap.ui.kit.Tab
 import app.wmap.ui.networks.NetworksActions
@@ -100,7 +101,7 @@ class ScreensTest {
         content: @Composable () -> Unit,
     ) = compose.setContent {
         WMapTheme(theme, dark, isGlassAllowed) {
-            LocalDesignKit.current.Root(TABS, tab, {}, content)
+            LocalDesignKit.current.Root(TABS, tab, {}, REFRESH, content)
         }
     }
 
@@ -281,11 +282,21 @@ class ScreensTest {
         assertEquals("12345678", entered)
     }
 
+    @Test fun `drop of glass follows the finger`() {
+        showList(state(), theme = AppThemes.Glass)
+        compose.onNodeWithText("Точки").performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(width * 0.1f, 0f)) }
+        }
+        shot("glass_drop")
+        compose.onNodeWithText("Точки").performTouchInput { up() }
+    }
+
     @Test fun `glass tabs switch screens`() {
         var tab by mutableIntStateOf(0)
         compose.setContent {
             WMapTheme(AppThemes.Glass, dark = false, isGlassAllowed = true) {
-                LocalDesignKit.current.Root(TABS, tab, { tab = it }) {
+                LocalDesignKit.current.Root(TABS, tab, { tab = it }, REFRESH) {
                     NetworksScreen(state(), NOW, false, object : NetworksActions {}, SystemActions(), {}, {})
                 }
             }
@@ -310,6 +321,7 @@ class ScreensTest {
     }
 
     private companion object {
+        val REFRESH = IconAction(R.drawable.ic_refresh, "Оновити") {}
         val TABS = listOf(Tab(R.drawable.ic_tab_wifi, "Точки"), Tab(R.drawable.ic_tab_speed, "Перевірка"))
         const val NOW = 1_000_000L
     }

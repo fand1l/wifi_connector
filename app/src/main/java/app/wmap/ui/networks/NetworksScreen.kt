@@ -69,7 +69,7 @@ fun NetworksScreen(
             ?.let { stringResource(R.string.networks_updated, ageLabel(nowElapsedMs - it)) }
             ?: stringResource(R.string.networks_never_scanned),
         onBack = null,
-        actions = listOf(
+        actions = listOfNotNull(
             IconAction(
                 R.drawable.ic_palette,
                 stringResource(R.string.theme_title),
@@ -80,7 +80,7 @@ fun NetworksScreen(
                 stringResource(R.string.networks_refresh),
                 isBusy = state.local.isScanning,
                 onClick = haptics.tap(actions::onRefresh),
-            ),
+            ).takeUnless { kit.hasAccessory },
         ),
         bottomBar = null,
     ) { insets ->

@@ -45,9 +45,21 @@ interface DesignKit {
     /** Gap between neighbouring [ListRow]s. */
     val rowGap: Dp
 
-    /** Wraps the whole app. [tabs] are shown only by kits that navigate with a tab bar. */
+    /** Whether [Root] shows its accessory, so that screens do not repeat it among their actions. */
+    val hasAccessory: Boolean
+
+    /**
+     * Wraps the whole app. [tabs] are shown only by kits that navigate with a tab bar.
+     * @param accessory an action needed on every tab, next to the tab bar.
+     */
     @Composable
-    fun Root(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit, content: @Composable () -> Unit)
+    fun Root(
+        tabs: List<Tab>,
+        selected: Int,
+        onSelect: (Int) -> Unit,
+        accessory: IconAction,
+        content: @Composable () -> Unit,
+    )
 
     /**
      * @param onBack ignored by kits that show tabs.

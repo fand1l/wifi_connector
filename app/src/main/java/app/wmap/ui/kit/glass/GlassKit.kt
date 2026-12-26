@@ -1,6 +1,7 @@
 package app.wmap.ui.kit.glass
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -52,15 +53,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -85,45 +88,60 @@ import app.wmap.ui.kit.Tab
 import app.wmap.ui.kit.Tone
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawPlainBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import com.kyant.shapes.UnevenRoundedRectangle
 import kotlin.math.roundToInt
 
 private val BarHeight = 52.dp
 private val CardRadius = 26.dp
+private val AccessoryGap = 10.dp
+
+/** The connected point is brighter than its neighbours. */
+private const val CURRENT_FILL = 0.66f
 
 /** Height the tab bar takes at the bottom, with the system navigation under it. */
 private val LocalTabBarInset = staticCompositionLocalOf<Dp?> { null }
 
-/** What the glass of the current screen sees through itself. */
+/** The wallpaper alone: what plates on the scrolling content see through themselves. */
+private val LocalWallpaper = staticCompositionLocalOf<Backdrop> {
+    error("Glass plates need DesignKit.Root around them")
+}
+
+/** True inside cards, sheets and alerts: glass is never put on glass. */
+internal val LocalIsOnGlass = staticCompositionLocalOf { false }
+
+/** What the floating glass of the current screen sees through itself. */
 private val LocalScreenBackdrop = staticCompositionLocalOf<Backdrop> {
     error("Glass buttons need DesignKit.Screen around them")
 }
 
 /**
- * The look of iOS 26. Glass is only on the layer above the content: bars, tabs, floating buttons,
- * sheets and alerts. Lists and cards are plain grouped cells.
+ * The look of iOS 26: plates of clear glass on a bright wallpaper, and bars, tabs, sheets and
+ * alerts of glass that float above them and bend what is under their rims.
  */
 object GlassKit : DesignKit {
     override val bssidFont = BssidFont
-    override val rowGap = 0.dp
+    override val rowGap = 8.dp
+    override val hasAccessory = true
 
     @Composable
     override fun Root(
         tabs: List<Tab>,
         selected: Int,
         onSelect: (Int) -> Unit,
+        accessory: IconAction,
         content: @Composable () -> Unit,
     ) {
         val backdrop = rememberLayerBackdrop()
+        val wallpaper = rememberLayerBackdrop()
         val overlays = remember { OverlayHost() }
         val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val margin = navigation.coerceAtLeast(12.dp) + 4.dp
         CompositionLocalProvider(
+            LocalGlassLight provides rememberTiltLight(),
+            LocalWallpaper provides wallpaper,
             LocalOverlayHost provides overlays,
             LocalTabBarInset provides margin + TabBarHeight,
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
@@ -133,17 +151,42 @@ object GlassKit : DesignKit {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
-                        .background(MaterialTheme.colorScheme.surface),
-                ) { content() }
-                LiquidTabs(
-                    tabs, selected, onSelect, backdrop,
+                        .layerBackdrop(backdrop),
+                ) {
+                    Wallpaper(Modifier.layerBackdrop(wallpaper))
+                    content()
+                }
+                Row(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = margin),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(AccessoryGap),
+                ) {
+                    LiquidTabs(tabs, selected, onSelect, backdrop)
+                    GlassIcons(listOf(accessory), backdrop, GlassDepth.REGULAR, TabBarHeight)
+                }
                 overlays.Content(backdrop)
             }
+        }
+    }
+
+    @Composable
+    private fun Wallpaper(modifier: Modifier) {
+        if (LocalIsGlassSolid.current) {
+            Box(
+                modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface),
+            )
+        } else {
+            Image(
+                painterResource(
+                    if (isDarkGlass) R.drawable.glass_wallpaper_dark else R.drawable.glass_wallpaper,
+                ),
+                contentDescription = null,
+                modifier = modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 
@@ -173,7 +216,8 @@ object GlassKit : DesignKit {
         var bottomBarPx by remember { mutableIntStateOf(0) }
         val bottom = tabBar +
             if (bottomBar != null) with(density) { bottomBarPx.toDp() } + 12.dp else 12.dp
-        val backdrop = rememberLayerBackdrop()
+        val screen = rememberLayerBackdrop()
+        val backdrop = rememberCombinedBackdrop(LocalWallpaper.current, screen)
         CompositionLocalProvider(LocalScreenBackdrop provides backdrop) {
             Box(
                 modifier
@@ -183,8 +227,12 @@ object GlassKit : DesignKit {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
-                        .background(MaterialTheme.colorScheme.surface),
+                        .layerBackdrop(screen)
+                        .dissolveUnderBars(
+                            top = barBottom,
+                            bottom = bottom,
+                            collapsed = { scroll.collapsedFraction },
+                        ),
                 ) {
                     LargeTitle(
                         title, subtitle,
@@ -194,18 +242,6 @@ object GlassKit : DesignKit {
                     )
                     content(PaddingValues(top = top, bottom = bottom))
                 }
-                ScrollEdge(
-                    isTop = true,
-                    Modifier.height(barBottom + 20.dp),
-                    strength = { scroll.collapsedFraction },
-                )
-                ScrollEdge(
-                    isTop = false,
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .height(bottom + 12.dp),
-                    strength = { 1f },
-                )
                 TopBar(
                     title, subtitle,
                     onBack = onBack.takeIf { LocalTabBarInset.current == null },
@@ -266,6 +302,7 @@ object GlassKit : DesignKit {
         isTitleShown: Boolean,
         modifier: Modifier,
     ) {
+        val backdrop = LocalScreenBackdrop.current
         val titleAlpha by animateFloatAsState(if (isTitleShown) 1f else 0f, label = "title")
         Box(
             modifier
@@ -278,7 +315,10 @@ object GlassKit : DesignKit {
                     stringResource(R.string.back),
                     onClick = onBack,
                 )
-                GlassIcons(listOf(back), Modifier.align(Alignment.CenterStart))
+                GlassIcons(
+                    listOf(back), backdrop, GlassDepth.THIN, 44.dp,
+                    Modifier.align(Alignment.CenterStart),
+                )
             }
             Column(
                 Modifier
@@ -298,22 +338,28 @@ object GlassKit : DesignKit {
                     )
                 }
             }
-            if (actions.isNotEmpty()) GlassIcons(actions, Modifier.align(Alignment.CenterEnd))
+            if (actions.isNotEmpty()) {
+                GlassIcons(
+                    actions, backdrop, GlassDepth.THIN, 44.dp,
+                    Modifier.align(Alignment.CenterEnd),
+                )
+            }
         }
     }
 
     /** Neighbouring buttons share one piece of glass. */
     @Composable
-    private fun GlassIcons(actions: List<IconAction>, modifier: Modifier) {
+    private fun GlassIcons(
+        actions: List<IconAction>,
+        backdrop: Backdrop,
+        depth: GlassDepth,
+        height: Dp,
+        modifier: Modifier = Modifier,
+    ) {
         val press = rememberLiquidPress()
         Row(
             modifier
-                .glass(
-                    LocalScreenBackdrop.current,
-                    remember { Capsule() },
-                    GlassDepth.THIN,
-                    press = press,
-                )
+                .glass(backdrop, remember { Capsule() }, depth, press = press)
                 .then(press.gesture),
         ) {
             actions.forEach { action ->
@@ -326,50 +372,42 @@ object GlassKit : DesignKit {
                             onClick = action.onClick,
                         )
                         .semantics { contentDescription = action.label }
-                        .size(if (actions.size == 1) 44.dp else 48.dp, 44.dp),
+                        .size(if (actions.size == 1) height else height + 4.dp, height),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (action.isBusy) {
-                        Spinner(22.dp)
+                        Spinner(24.dp)
                     } else {
-                        Icon(painterResource(action.icon), null, Modifier.size(24.dp))
+                        Icon(painterResource(action.icon), null, Modifier.size(26.dp))
                     }
                 }
             }
         }
     }
 
-    /** Content dissolves under a bar instead of meeting its edge. */
-    @Composable
-    private fun ScrollEdge(isTop: Boolean, modifier: Modifier, strength: () -> Float) {
-        val surface = MaterialTheme.colorScheme.surface
-        val isSolid = LocalIsGlassSolid.current
-        fun fade(color: Color, inner: Float) = if (isTop) {
-            Brush.verticalGradient(0f to color, inner to color, 1f to color.copy(alpha = 0f))
-        } else {
-            Brush.verticalGradient(0f to color.copy(alpha = 0f), 1f - inner to color, 1f to color)
-        }
-        Box(
-            modifier
-                .fillMaxWidth()
-                .graphicsLayer { alpha = strength() }
-                .then(
-                    if (isSolid) {
-                        Modifier.background(fade(surface, 0.8f))
-                    } else {
-                        Modifier.drawPlainBackdrop(
-                            backdrop = LocalScreenBackdrop.current,
-                            shape = { RectangleShape },
-                            effects = { blur(5.dp.toPx()) },
-                            onDrawSurface = {
-                                drawRect(fade(surface, if (isTop) 0.5f else 0f), alpha = 0.9f)
-                                drawRect(fade(Color.Black, 0.45f), blendMode = BlendMode.DstIn)
-                            },
-                        )
-                    },
+    /** Content melts into the wallpaper under a bar instead of meeting its edge. */
+    private fun Modifier.dissolveUnderBars(
+        top: Dp,
+        bottom: Dp,
+        collapsed: () -> Float,
+    ) = this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            // The large title starts right under the bar and must not fade before it moves.
+            val hidden = Color.Black.copy(alpha = 1f - collapsed())
+            drawRect(
+                Brush.verticalGradient(
+                    0f to hidden,
+                    (top - 12.dp).toPx() / size.height to hidden,
+                    (top + 16.dp).toPx() / size.height to Color.Black,
+                    1f - bottom.toPx() / size.height to Color.Black,
+                    // Still visible under the tabs: glass over nothing does not look like glass.
+                    1f to Color.Black.copy(alpha = 0.15f),
                 ),
-        )
-    }
+                blendMode = BlendMode.DstIn,
+            )
+        }
 
     @Composable
     private fun Toast(message: String) = Text(
@@ -387,8 +425,7 @@ object GlassKit : DesignKit {
         modifier = modifier
             .padding(start = 16.dp, top = 22.dp, bottom = 8.dp)
             .semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleMedium,
     )
 
     @Composable
@@ -405,14 +442,15 @@ object GlassKit : DesignKit {
         title: @Composable () -> Unit,
     ) {
         val scheme = MaterialTheme.colorScheme
-        val first = if (index == 0) CardRadius else 0.dp
-        val last = if (index == count - 1) CardRadius else 0.dp
-        val shape = remember(first, last) { UnevenRoundedRectangle(first, first, last, last) }
+        val shape = remember { RoundedRectangle(CardRadius) }
         Row(
             modifier
                 .fillMaxWidth()
+                .glass(
+                    LocalWallpaper.current, shape, GlassDepth.PLATE,
+                    fill = if (isCurrent && !isDarkGlass) CURRENT_FILL else Float.NaN,
+                )
                 .clip(shape)
-                .background(scheme.surfaceContainer)
                 .then(
                     if (onClick != null) {
                         Modifier.combinedClickable(
@@ -424,11 +462,10 @@ object GlassKit : DesignKit {
                         Modifier
                     },
                 )
-                .separator(if (index > 0) 74.dp else null)
                 .padding(
                     start = 12.dp,
-                    top = 11.dp,
-                    bottom = 11.dp,
+                    top = 12.dp,
+                    bottom = 12.dp,
                     end = if (details != null) 4.dp else 16.dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
@@ -455,7 +492,7 @@ object GlassKit : DesignKit {
                 Icon(
                     painterResource(R.drawable.ic_check_bold), null,
                     Modifier.size(22.dp),
-                    tint = scheme.primary,
+                    tint = scheme.secondary,
                 )
             }
             if (details != null) InlineIcon(details)
@@ -473,7 +510,7 @@ object GlassKit : DesignKit {
         Icon(
             painterResource(action.icon), action.label,
             Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.secondary,
         )
     }
 
@@ -508,42 +545,47 @@ object GlassKit : DesignKit {
         Column(
             modifier
                 .fillMaxWidth()
-                .clip(remember { RoundedRectangle(CardRadius) })
-                .background(scheme.surfaceContainer)
+                .glass(
+                    LocalWallpaper.current,
+                    remember { RoundedRectangle(CardRadius) },
+                    GlassDepth.PLATE,
+                )
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(32.dp), Alignment.Center) {
-                    if (icon != null) {
-                        val tint = when (tone) {
-                            Tone.NEUTRAL, Tone.INFO -> scheme.primary
-                            Tone.SUCCESS -> successColor(isDarkGlass)
-                            Tone.ERROR -> scheme.error
+            CompositionLocalProvider(LocalIsOnGlass provides true) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(32.dp), Alignment.Center) {
+                        if (icon != null) {
+                            val tint = when (tone) {
+                                Tone.NEUTRAL, Tone.INFO -> scheme.secondary
+                                Tone.SUCCESS -> successColor(isDarkGlass)
+                                Tone.ERROR -> scheme.error
+                            }
+                            Icon(painterResource(icon), null, Modifier.size(28.dp), tint)
+                        } else {
+                            Spinner()
                         }
-                        Icon(painterResource(icon), null, Modifier.size(28.dp), tint)
-                    } else {
-                        Spinner()
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        if (text != null) {
+                            Text(
+                                text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    if (text != null) {
-                        Text(
-                            text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
+                if (content != null) {
+                    Column(Modifier.padding(start = 46.dp), content = content)
                 }
+                if (actions.isNotEmpty()) ButtonRow(actions)
             }
-            if (content != null) {
-                Column(Modifier.padding(start = 46.dp), content = content)
-            }
-            if (actions.isNotEmpty()) ButtonRow(actions)
         }
     }
 
@@ -560,14 +602,32 @@ object GlassKit : DesignKit {
             !action.isEnabled -> scheme.onSurface.copy(alpha = 0.06f) to
                 scheme.onSurface.copy(alpha = 0.35f)
             action.role == ButtonRole.MAIN -> scheme.primary to scheme.onPrimary
-            action.role == ButtonRole.SECONDARY -> scheme.primary.copy(alpha = 0.14f) to scheme.primary
-            else -> scheme.onSurface.copy(alpha = 0.07f) to scheme.onSurface
+            action.role == ButtonRole.SECONDARY -> cellFill() to scheme.onSurface
+            else -> scheme.onSurface.copy(alpha = 0.08f) to scheme.onSurface
         }
         ButtonBody(
             action, icon, text,
             modifier
-                .clip(Capsule())
-                .background(fill)
+                .then(
+                    if (LocalIsOnGlass.current) {
+                        Modifier
+                            .clip(Capsule())
+                            .background(fill)
+                    } else {
+                        Modifier
+                            .glass(
+                                LocalWallpaper.current,
+                                remember { Capsule() },
+                                GlassDepth.PLATE,
+                                tint = if (action.isEnabled && action.role == ButtonRole.MAIN) {
+                                    scheme.primary
+                                } else {
+                                    Color.Unspecified
+                                },
+                            )
+                            .clip(Capsule())
+                    },
+                )
                 .clickable(
                     null, PressShade,
                     enabled = action.isEnabled,
@@ -652,7 +712,7 @@ object GlassKit : DesignKit {
     override fun Group(rows: List<@Composable () -> Unit>) = Column(
         Modifier
             .clip(remember { RoundedRectangle(22.dp) })
-            .background(fieldFill())
+            .background(cellFill())
             .selectableGroup(),
     ) {
         rows.forEachIndexed { index, row ->
@@ -660,10 +720,13 @@ object GlassKit : DesignKit {
         }
     }
 
-    /** Cells on a sheet let its glass through. */
+    /** Whatever lies on glass lets it through; glass is never put on glass. */
     @Composable
-    private fun fieldFill() =
-        if (isDarkGlass) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.62f)
+    private fun cellFill() = when {
+        LocalIsGlassSolid.current -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        isDarkGlass -> Color.White.copy(alpha = 0.12f)
+        else -> Color.White.copy(alpha = 0.5f)
+    }
 
     @Composable
     private fun GroupRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
@@ -698,7 +761,7 @@ object GlassKit : DesignKit {
                 .weight(1f)
                 .semantics { contentDescription = label },
             textStyle = LocalTextStyle.current.copy(
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.End,
             ),
             lineLimits = TextFieldLineLimits.SingleLine,
@@ -740,7 +803,7 @@ object GlassKit : DesignKit {
             Icon(
                 painterResource(R.drawable.ic_check_bold), null,
                 Modifier.size(22.dp),
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                tint = if (isSelected) MaterialTheme.colorScheme.secondary else Color.Transparent,
             )
         }
 
@@ -766,7 +829,7 @@ object GlassKit : DesignKit {
             Box(
                 Modifier
                     .clip(remember { RoundedRectangle(16.dp) })
-                    .background(fieldFill())
+                    .background(cellFill())
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,

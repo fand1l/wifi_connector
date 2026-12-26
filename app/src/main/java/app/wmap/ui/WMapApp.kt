@@ -29,6 +29,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.wmap.R
 import app.wmap.ui.check.CheckScreen
 import app.wmap.ui.check.CheckViewModel
+import app.wmap.ui.kit.IconAction
 import app.wmap.ui.kit.LocalDesignKit
 import app.wmap.ui.kit.Tab
 import app.wmap.ui.networks.NetworksEffect
@@ -129,6 +130,12 @@ fun WMapApp(
             haptics.select()
             screen = Screen.entries[it]
         },
+        accessory = IconAction(
+            R.drawable.ic_refresh,
+            stringResource(R.string.networks_refresh),
+            isBusy = state.local.isScanning,
+            onClick = haptics.tap(networks::onRefresh),
+        ),
     ) {
         AnimatedContent(screen, label = "screen") { shown ->
             when (shown) {

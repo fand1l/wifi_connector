@@ -111,16 +111,17 @@ fun LiquidTabs(
                 )
             }
         }
-        // The same tabs in the accent colour, visible only through the drop.
+        // A copy of the bar with accent coloured tabs, visible only through the drop.
         Row(
             Modifier
                 .clearAndSetSemantics {}
                 .alpha(0f)
                 .layerBackdrop(tintedTabs)
-                .height(LensHeight)
+                .glass(backdrop, shape, GlassDepth.REGULAR)
+                .height(TabBarHeight)
                 .fillMaxWidth()
-                .padding(horizontal = Inset)
-                .graphicsLayer(colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)),
+                .padding(Inset)
+                .graphicsLayer(colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.secondary)),
         ) {
             tabs.forEach { tab ->
                 TabItem(

@@ -31,6 +31,7 @@ import app.wmap.data.KnownPoint
 import app.wmap.shizuku.ShizukuState
 import app.wmap.ui.check.CheckScreen
 import app.wmap.ui.check.CheckUiState
+import app.wmap.ui.kit.IconAction
 import app.wmap.ui.kit.LocalDesignKit
 import app.wmap.ui.kit.Tab
 import app.wmap.ui.networks.NetworksActions
@@ -100,7 +101,7 @@ class HapticsTest {
             CompositionLocalProvider(LocalHapticFeedback provides recorder) {
                 WMapTheme(theme, dark = false, isGlassAllowed = true) {
                     val haptics = rememberHaptics()
-                    LocalDesignKit.current.Root(TABS, 0, { haptics.select() }, content)
+                    LocalDesignKit.current.Root(TABS, 0, { haptics.select() }, IconAction(REFRESH.icon, REFRESH.label, onClick = haptics.tap {}), content)
                 }
             }
         }
@@ -219,6 +220,7 @@ class HapticsTest {
     }
 
     private companion object {
+        val REFRESH = IconAction(R.drawable.ic_refresh, "Оновити") {}
         val TABS = listOf(Tab(R.drawable.ic_tab_wifi, "Точки"), Tab(R.drawable.ic_tab_speed, "Перевірка"))
         const val NOW = 1_000_000L
     }

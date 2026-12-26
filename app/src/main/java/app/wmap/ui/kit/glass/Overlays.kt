@@ -123,7 +123,7 @@ internal fun ShowOverlay(content: OverlayContent) {
 @Composable
 private fun Scrim(isOpen: Boolean, progress: () -> Float, onDismiss: () -> Unit) {
     val label = stringResource(R.string.connect_dismiss)
-    val strength = if (isDarkGlass) 0.45f else 0.22f
+    val strength = if (isDarkGlass) 0.35f else 0.14f
     Box(
         Modifier
             .fillMaxSize()
@@ -176,6 +176,7 @@ internal fun GlassSheet(
         ) {
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                LocalIsOnGlass provides true,
             ) {
                 Box(
                     Modifier
@@ -328,6 +329,7 @@ internal fun GlassAlert(
         ) {
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                LocalIsOnGlass provides true,
             ) {
                 Column(
                     Modifier.padding(horizontal = 4.dp),

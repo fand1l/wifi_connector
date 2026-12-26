@@ -64,12 +64,14 @@ import app.wmap.ui.SignalBars
 object MaterialKit : DesignKit {
     override val bssidFont = FontFamily.Monospace
     override val rowGap = 2.dp
+    override val hasAccessory = false
 
     @Composable
     override fun Root(
         tabs: List<Tab>,
         selected: Int,
         onSelect: (Int) -> Unit,
+        accessory: IconAction,
         content: @Composable () -> Unit,
     ) = Surface(color = MaterialTheme.colorScheme.surface, content = content)
 
