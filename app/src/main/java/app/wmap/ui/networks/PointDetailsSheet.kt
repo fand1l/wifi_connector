@@ -37,6 +37,7 @@ import app.wmap.R
 import app.wmap.ui.AppSheet
 import app.wmap.ui.channelLabel
 import app.wmap.ui.label
+import app.wmap.ui.rememberHaptics
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,6 +58,7 @@ fun PointDetails(
     onConnect: () -> Unit,
     onSave: (name: String, isWorking: Boolean) -> Unit,
 ) {
+    val haptics = rememberHaptics()
     val point = item.point
     var name by rememberSaveable(point.bssid.value) { mutableStateOf(item.name.orEmpty()) }
     var isWorking by rememberSaveable(point.bssid.value) { mutableStateOf(item.isWorking) }
@@ -93,6 +95,7 @@ fun PointDetails(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .toggleable(isWorking, role = Role.Switch) {
+                    haptics.toggle(it)
                     isWorking = it
                     if (it && name.isBlank()) name = defaultName
                 },
@@ -121,12 +124,12 @@ fun PointDetails(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(
-                onClick = { onSave(name, isWorking) },
+                onClick = haptics.tap { onSave(name, isWorking) },
                 enabled = name != item.name.orEmpty() || isWorking != item.isWorking,
                 modifier = Modifier.weight(1f),
             ) { Text(stringResource(R.string.details_save)) }
             Button(
-                onClick = onConnect,
+                onClick = haptics.mainTap(onConnect),
                 enabled = obstacle == null,
                 modifier = Modifier.weight(1f),
             ) { Text(stringResource(R.string.point_connect)) }
@@ -136,6 +139,7 @@ fun PointDetails(
 
 @Composable
 private fun BssidRow(bssid: String) {
+    val haptics = rememberHaptics()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val label = stringResource(R.string.details_bssid)
@@ -147,7 +151,7 @@ private fun BssidRow(bssid: String) {
             style = MaterialTheme.typography.titleLarge,
         )
         IconButton(
-            onClick = {
+            onClick = haptics.tap {
                 scope.launch {
                     clipboard.setClipEntry(ClipData.newPlainText(label, bssid).toClipEntry())
                 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -32,10 +33,12 @@ import app.wmap.ui.AppScreen
 import app.wmap.ui.ConnectCard
 import app.wmap.ui.Notice
 import app.wmap.ui.NoticeIcon
+import app.wmap.ui.OutcomeHaptics
 import app.wmap.ui.networks.NetworksActions
 import app.wmap.ui.networks.NetworksUiState
 import app.wmap.ui.networks.PointRow
 import app.wmap.ui.networks.nameOf
+import app.wmap.ui.rememberHaptics
 import app.wmap.ui.theme.BarEdge
 import app.wmap.ui.theme.LocalAppSurfaces
 import app.wmap.wifi.connect.ConnectState
@@ -58,13 +61,16 @@ fun CheckScreen(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = SnackbarHostState(),
 ) {
-    val surfaces = LocalAppSurfaces.current
+    val haptics = rememberHaptics()
+    OutcomeHaptics(check.speedOutcome)
+    // Only a failure: success right after connecting would repeat the vibration of the connection.
+    OutcomeHaptics(false.takeIf { check.internet is InternetResult.Offline || check.internet is InternetResult.Portal })
     AppScreen(
         title = stringResource(R.string.check_title),
         snackbar = snackbar,
         modifier = modifier,
         navigationIcon = {
-            surfaces.FloatingIconButton(onBack, Modifier, enabled = true) {
+            IconButton(haptics.tap(onBack)) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
             }
         },
@@ -84,7 +90,7 @@ fun CheckScreen(
                     index = 0,
                     count = 1,
                     nowElapsedMs = nowElapsedMs,
-                    onClick = {},
+                    onClick = null,
                     onDetails = null,
                     isCurrent = true,
                 )
@@ -112,7 +118,7 @@ fun CheckScreen(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                     leading = { NoticeIcon(R.drawable.ic_error) },
                     actions = {
-                        Button(actions::onRetry) { Text(stringResource(R.string.connect_retry)) }
+                        Button(haptics.tap(actions::onRetry)) { Text(stringResource(R.string.connect_retry)) }
                     },
                 )
             } else if (connect is ConnectState.WithTarget && connect !is ConnectState.Connected) {
@@ -120,8 +126,8 @@ fun CheckScreen(
             }
 
             if (onOpenStarlink != null) {
-                Button(
-                    onClick = onOpenStarlink,
+                FilledTonalButton(
+                    onClick = haptics.tap(onOpenStarlink),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp),
@@ -159,7 +165,7 @@ private fun InternetCard(result: InternetResult?, onCheck: () -> Unit) = Notice(
         }
     },
     actions = {
-        FilledTonalButton(onCheck, enabled = result != null) {
+        FilledTonalButton(rememberHaptics().tap(onCheck), enabled = result != null) {
             Text(stringResource(R.string.check_again))
         }
     },
@@ -184,7 +190,7 @@ private fun SpeedCard(check: CheckUiState, onStart: () -> Unit, onStop: () -> Un
             check.speed.upMbps?.let { SpeedValue(R.string.check_speed_up, it) }
         }
         FilledTonalButton(
-            onClick = if (check.isMeasuringSpeed) onStop else onStart,
+            onClick = rememberHaptics().tap(if (check.isMeasuringSpeed) onStop else onStart),
             modifier = Modifier.align(Alignment.Bottom),
         ) {
             Text(
@@ -222,7 +228,9 @@ private fun FinishBar(state: NetworksUiState, actions: NetworksActions) {
             )
         }
         surfaces.MainButton(
-            onClick = if (working != null) actions::onReturnToWorking else actions::onFinishCheck,
+            onClick = rememberHaptics().mainTap(
+                if (working != null) actions::onReturnToWorking else actions::onFinishCheck,
+            ),
             enabled = state.canConnect && !state.isConnecting,
             modifier = Modifier
                 .fillMaxWidth()

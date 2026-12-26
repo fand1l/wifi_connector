@@ -20,9 +20,10 @@ private const val MIN_LENGTH = 8
 fun PassphraseDialog(networkName: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     // Deliberately not saveable: the passphrase must not end up in the saved instance state.
     val passphrase = remember { TextFieldState() }
+    val haptics = rememberHaptics()
     val surfaces = LocalAppSurfaces.current
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = haptics.tap(onDismiss),
         containerColor = surfaces.dialogColor(),
         title = { Text(stringResource(R.string.passphrase_title, networkName)) },
         text = {
@@ -37,12 +38,12 @@ fun PassphraseDialog(networkName: String, onConfirm: (String) -> Unit, onDismiss
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(passphrase.text.toString()) },
+                onClick = haptics.mainTap { onConfirm(passphrase.text.toString()) },
                 enabled = passphrase.text.length >= MIN_LENGTH,
             ) { Text(stringResource(R.string.passphrase_confirm)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.connect_cancel)) }
+            TextButton(haptics.tap(onDismiss)) { Text(stringResource(R.string.connect_cancel)) }
         },
     )
 }

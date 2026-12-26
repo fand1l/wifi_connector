@@ -27,6 +27,7 @@ fun ConnectCard(
     modifier: Modifier = Modifier,
     onCheck: (() -> Unit)? = null,
 ) {
+    val haptics = rememberHaptics()
     val name = nameOf(state.target.bssid)
     val announced = modifier.semantics { liveRegion = LiveRegionMode.Polite }
     when (state) {
@@ -39,7 +40,7 @@ fun ConnectCard(
             modifier = announced,
             leading = { LoadingIndicator() },
             actions = {
-                TextButton(onDismiss) { Text(stringResource(R.string.connect_cancel)) }
+                TextButton(haptics.tap(onDismiss)) { Text(stringResource(R.string.connect_cancel)) }
             },
         )
 
@@ -49,9 +50,9 @@ fun ConnectCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             leading = { NoticeIcon(R.drawable.ic_check) },
             actions = {
-                TextButton(onDismiss) { Text(stringResource(R.string.connect_dismiss)) }
+                TextButton(haptics.tap(onDismiss)) { Text(stringResource(R.string.connect_dismiss)) }
                 if (onCheck != null) {
-                    Button(onCheck) { Text(stringResource(R.string.connect_check)) }
+                    Button(haptics.tap(onCheck)) { Text(stringResource(R.string.connect_check)) }
                 }
             },
         )
@@ -97,14 +98,17 @@ private fun FailureNotice(
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier,
-) = Notice(
-    title = title,
-    text = text,
-    modifier = modifier,
-    containerColor = MaterialTheme.colorScheme.errorContainer,
-    leading = { NoticeIcon(R.drawable.ic_error) },
-    actions = {
-        TextButton(onDismiss) { Text(stringResource(R.string.connect_dismiss)) }
-        Button(onRetry) { Text(stringResource(R.string.connect_retry)) }
-    },
-)
+) {
+    val haptics = rememberHaptics()
+    Notice(
+        title = title,
+        text = text,
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.errorContainer,
+        leading = { NoticeIcon(R.drawable.ic_error) },
+        actions = {
+            TextButton(haptics.tap(onDismiss)) { Text(stringResource(R.string.connect_dismiss)) }
+            Button(haptics.tap(onRetry)) { Text(stringResource(R.string.connect_retry)) }
+        },
+    )
+}

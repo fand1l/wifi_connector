@@ -2,18 +2,17 @@ package app.wmap.ui.theme
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 
 enum class BarEdge { TOP, BOTTOM }
 
 /**
  * How a theme draws everything that Material colours alone cannot describe. Screens call these
  * instead of choosing between "solid" and "glass" themselves, so a new theme needs no new screens.
+ * Only bars, controls and dialogs are here: rows and cards are content and stay solid everywhere.
  */
 // The theme is the receiver here, so these cannot be extensions on Modifier.
 @SuppressLint("ModifierFactoryExtensionFunction")
@@ -26,14 +25,8 @@ interface AppSurfaces {
     @Composable
     fun Body(content: @Composable () -> Unit)
 
-    /** Fill of a Material container that is already drawn by [panel]. */
-    fun containerColor(color: Color): Color
-
-    @Composable
-    fun panel(shape: Shape, color: Color): Modifier
-
-    @Composable
-    fun rowShapes(index: Int, count: Int): ListItemShapes
+    /** Fill of a Material bar that already has the background from [bar]. */
+    fun barColor(color: Color): Color
 
     /**
      * Background of a bar that content scrolls under.
@@ -42,14 +35,11 @@ interface AppSurfaces {
     @Composable
     fun bar(edge: BarEdge, overlap: () -> Float): Modifier
 
+    /** Neighbouring icon buttons of a bar, drawn as one shape. */
     @Composable
-    fun FloatingIconButton(
-        onClick: () -> Unit,
-        modifier: Modifier,
-        enabled: Boolean,
-        content: @Composable () -> Unit,
-    )
+    fun Controls(content: @Composable RowScope.() -> Unit)
 
+    /** The one prominent action of a screen, floating above its content. */
     @Composable
     fun MainButton(
         onClick: () -> Unit,

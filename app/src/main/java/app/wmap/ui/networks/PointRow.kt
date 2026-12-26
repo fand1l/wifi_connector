@@ -22,87 +22,119 @@ import app.wmap.ui.SignalBars
 import app.wmap.ui.ageLabel
 import app.wmap.ui.channelLabel
 import app.wmap.ui.label
-import app.wmap.ui.theme.LocalAppSurfaces
+import app.wmap.ui.rememberHaptics
 import app.wmap.wifi.Security
 
 private const val STALE_AFTER_MS = 30_000L
 
+/** @param onClick null for a row that only shows a point and does not react to touches. */
 @Composable
 fun PointRow(
     item: PointUi,
     index: Int,
     count: Int,
     nowElapsedMs: Long,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     onDetails: (() -> Unit)?,
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false,
 ) {
-    val point = item.point
+    val haptics = rememberHaptics()
     val scheme = MaterialTheme.colorScheme
-    val surfaces = LocalAppSurfaces.current
-    val shapes = surfaces.rowShapes(index, count)
-    val color = if (isCurrent) scheme.primaryContainer else scheme.surfaceContainer
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = shapes,
-        modifier = modifier.then(surfaces.panel(shapes.shape, color)),
-        colors = ListItemDefaults.segmentedColors(containerColor = surfaces.containerColor(color)),
-        onLongClick = onDetails,
-        leadingContent = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SignalBars(point.rssiDbm)
-                Text(
-                    stringResource(R.string.point_signal, point.rssiDbm),
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        },
-        trailingContent = onDetails?.let {
-            {
-                IconButton(it) {
-                    Icon(
-                        painterResource(R.drawable.ic_more_vert),
-                        stringResource(R.string.point_details, item.name ?: point.bssid.value),
-                    )
-                }
-            }
-        },
-        supportingContent = {
-            Column {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(point.channelLabel())
-                    Text("·")
-                    Text(point.security.label())
-                    if (point.security != Security.OPEN) {
-                        Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(14.dp))
-                    }
-                }
-                item.sameRouterAs?.let {
-                    Text(stringResource(R.string.point_same_router, it), color = scheme.tertiary)
-                }
-                val age = nowElapsedMs - point.seenAtElapsedMs
-                if (age > STALE_AFTER_MS) Text(stringResource(R.string.point_seen, ageLabel(age)))
-            }
-        },
+    val shapes = ListItemDefaults.segmentedShapes(index, count)
+    val colors = ListItemDefaults.segmentedColors(
+        containerColor = if (isCurrent) scheme.primaryContainer else scheme.surfaceContainer,
+    )
+    val leading = @Composable { Signal(item.point.rssiDbm) }
+    val supporting = @Composable { PointFacts(item, nowElapsedMs) }
+    val content = @Composable { PointTitle(item, isCurrent) }
+    if (onClick == null) {
+        SegmentedListItem(
+            shapes = shapes,
+            modifier = modifier,
+            colors = colors,
+            leadingContent = leading,
+            supportingContent = supporting,
+            content = content,
+        )
+    } else {
+        SegmentedListItem(
+            onClick = haptics.tap(onClick),
+            shapes = shapes,
+            modifier = modifier,
+            colors = colors,
+            onLongClick = onDetails,
+            leadingContent = leading,
+            trailingContent = onDetails?.let { { DetailsButton(item, haptics.tap(it)) } },
+            supportingContent = supporting,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun Signal(rssiDbm: Int) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column {
-            if (item.name != null) {
-                Text(item.name, style = MaterialTheme.typography.titleMedium)
-            } else if (isCurrent) {
-                Text(point.ssid.label(), style = MaterialTheme.typography.titleMedium)
+        SignalBars(rssiDbm)
+        Text(
+            stringResource(R.string.point_signal, rssiDbm),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+@Composable
+private fun DetailsButton(item: PointUi, onClick: () -> Unit) {
+    IconButton(onClick) {
+        Icon(
+            painterResource(R.drawable.ic_more_vert),
+            stringResource(R.string.point_details, item.name ?: item.point.bssid.value),
+        )
+    }
+}
+
+@Composable
+private fun PointFacts(item: PointUi, nowElapsedMs: Long) {
+    val point = item.point
+    Column {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(point.channelLabel())
+            Text("·")
+            Text(point.security.label())
+            if (point.security != Security.OPEN) {
+                Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(14.dp))
             }
+        }
+        item.sameRouterAs?.let {
             Text(
-                point.bssid.value,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodyLarge,
+                stringResource(R.string.point_same_router, it),
+                color = MaterialTheme.colorScheme.tertiary,
             )
         }
+        val age = nowElapsedMs - point.seenAtElapsedMs
+        if (age > STALE_AFTER_MS) Text(stringResource(R.string.point_seen, ageLabel(age)))
+    }
+}
+
+@Composable
+private fun PointTitle(item: PointUi, isCurrent: Boolean) {
+    val point = item.point
+    Column {
+        if (item.name != null) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium)
+        } else if (isCurrent) {
+            Text(point.ssid.label(), style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            point.bssid.value,
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.bodyLarge,
+        )
     }
 }

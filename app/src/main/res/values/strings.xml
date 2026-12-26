@@ -120,5 +120,6 @@
     <string name="theme_dynamic">Material</string>
     <string name="theme_dynamic_text">Кольори ваших шпалер, суцільні поверхні</string>
     <string name="theme_glass">Рідке скло</string>
-    <string name="theme_glass_text">Напівпрозорі поверхні, що заломлюють усе під собою</string>
+    <string name="theme_glass_text">Прозорі кнопки й панелі, що заломлюють усе під собою</string>
+    <string name="theme_glass_off">Зараз скло замінено суцільними поверхнями: Android вимкнув розмиття (наприклад, в енергозбереженні) або ввімкнено підвищений контраст.</string>
 </resources>

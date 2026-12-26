@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -31,11 +32,12 @@ import app.wmap.R
 import app.wmap.shizuku.ShizukuState
 import app.wmap.ui.AppScreen
 import app.wmap.ui.ConnectCard
+import app.wmap.ui.Haptics
 import app.wmap.ui.Notice
 import app.wmap.ui.NoticeIcon
 import app.wmap.ui.ageLabel
 import app.wmap.ui.label
-import app.wmap.ui.theme.LocalAppSurfaces
+import app.wmap.ui.rememberHaptics
 import app.wmap.wifi.Bssid
 import app.wmap.wifi.connect.ConnectState
 
@@ -62,7 +64,7 @@ fun NetworksScreen(
     snackbar: SnackbarHostState = SnackbarHostState(),
 ) {
     var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
-    val surfaces = LocalAppSurfaces.current
+    val haptics = rememberHaptics()
 
     AppScreen(
         title = stringResource(R.string.networks_title),
@@ -72,12 +74,10 @@ fun NetworksScreen(
             ?.let { stringResource(R.string.networks_updated, ageLabel(nowElapsedMs - it)) }
             ?: stringResource(R.string.networks_never_scanned),
         actions = {
-            surfaces.FloatingIconButton(onChooseTheme, Modifier, enabled = true) {
+            IconButton(haptics.tap(onChooseTheme)) {
                 Icon(painterResource(R.drawable.ic_palette), stringResource(R.string.theme_title))
             }
-            surfaces.FloatingIconButton(
-                actions::onRefresh, Modifier, enabled = !state.local.isScanning,
-            ) {
+            IconButton(haptics.tap(actions::onRefresh), enabled = !state.local.isScanning) {
                 if (state.local.isScanning) {
                     LoadingIndicator(Modifier.size(32.dp))
                 } else {
@@ -106,7 +106,7 @@ fun NetworksScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            notices(state, isPermissionBlocked, actions, system, onCheck)
+            notices(state, isPermissionBlocked, actions, system, haptics, onCheck)
 
             state.list.current?.let { current ->
                 item(key = "current-header") { Header(stringResource(R.string.networks_current)) }
@@ -196,6 +196,7 @@ private fun LazyListScope.notices(
     isPermissionBlocked: Boolean,
     actions: NetworksActions,
     system: SystemActions,
+    haptics: Haptics,
     onCheck: () -> Unit,
 ) {
     val spaced = Modifier.padding(bottom = 8.dp)
@@ -221,7 +222,7 @@ private fun LazyListScope.notices(
                     modifier = spaced.animateItem(),
                     leading = { NoticeIcon(R.drawable.ic_link_off) },
                     actions = {
-                        Button({ actions.onUnpin(profile) }, enabled = state.canConnect) {
+                        Button(haptics.tap { actions.onUnpin(profile) }, enabled = state.canConnect) {
                             Text(stringResource(R.string.pinned_action))
                         }
                     },
@@ -238,11 +239,11 @@ private fun LazyListScope.notices(
                 leading = { NoticeIcon(R.drawable.ic_wifi) },
                 actions = {
                     if (isPermissionBlocked) {
-                        Button(system.onOpenAppSettings) {
+                        Button(haptics.tap(system.onOpenAppSettings)) {
                             Text(stringResource(R.string.permission_settings))
                         }
                     } else {
-                        Button(system.onRequestLocationPermission) {
+                        Button(haptics.tap(system.onRequestLocationPermission)) {
                             Text(stringResource(R.string.permission_action))
                         }
                     }
@@ -257,7 +258,7 @@ private fun LazyListScope.notices(
                 modifier = spaced,
                 leading = { NoticeIcon(R.drawable.ic_wifi_off) },
                 actions = {
-                    Button(system.onOpenLocationSettings) {
+                    Button(haptics.tap(system.onOpenLocationSettings)) {
                         Text(stringResource(R.string.permission_settings))
                     }
                 },
@@ -272,7 +273,7 @@ private fun LazyListScope.notices(
                 modifier = spaced,
                 leading = { NoticeIcon(R.drawable.ic_wifi_off) },
                 actions = {
-                    Button(system.onOpenWifiPanel) { Text(stringResource(R.string.wifi_action)) }
+                    Button(haptics.tap(system.onOpenWifiPanel)) { Text(stringResource(R.string.wifi_action)) }
                 },
             )
         }
@@ -299,6 +300,7 @@ private fun ShizukuNotice(
     system: SystemActions,
     modifier: Modifier,
 ) {
+    val haptics = rememberHaptics()
     val content = when (shizuku) {
         ShizukuState.NOT_INSTALLED -> NoticeContent(
             R.string.shizuku_not_installed_title,
@@ -331,7 +333,7 @@ private fun ShizukuNotice(
         text = stringResource(content.text),
         modifier = modifier,
         leading = { NoticeIcon(R.drawable.ic_terminal) },
-        actions = { Button(content.onAction) { Text(stringResource(content.action)) } },
+        actions = { Button(haptics.tap(content.onAction)) { Text(stringResource(content.action)) } },
     )
 }
 

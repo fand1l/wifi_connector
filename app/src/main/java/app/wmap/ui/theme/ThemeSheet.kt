@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.wmap.R
 import app.wmap.ui.AppSheet
+import app.wmap.ui.rememberHaptics
 
 @Composable
 fun ThemeSheet(selected: AppTheme, onSelect: (AppTheme) -> Unit, onDismiss: () -> Unit) {
@@ -28,7 +29,12 @@ fun ThemeSheet(selected: AppTheme, onSelect: (AppTheme) -> Unit, onDismiss: () -
 }
 
 @Composable
-fun ThemeOptions(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
+fun ThemeOptions(
+    selected: AppTheme,
+    onSelect: (AppTheme) -> Unit,
+    isGlassAllowed: Boolean = rememberGlassAllowed(),
+) {
+    val haptics = rememberHaptics()
     Column(
         Modifier
             .padding(horizontal = 16.dp)
@@ -47,7 +53,10 @@ fun ThemeOptions(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
-                        .selectable(theme == selected, role = Role.RadioButton) { onSelect(theme) }
+                        .selectable(theme == selected, role = Role.RadioButton) {
+                            haptics.select()
+                            onSelect(theme)
+                        }
                         .padding(horizontal = 8.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -66,6 +75,13 @@ fun ThemeOptions(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
                     }
                 }
             }
+        }
+        if (selected == AppThemes.Glass && !isGlassAllowed) {
+            Text(
+                stringResource(R.string.theme_glass_off),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

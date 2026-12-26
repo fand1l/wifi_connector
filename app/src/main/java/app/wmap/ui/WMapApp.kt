@@ -34,6 +34,7 @@ import app.wmap.ui.networks.NetworksViewModel
 import app.wmap.ui.networks.SystemActions
 import app.wmap.ui.theme.AppTheme
 import app.wmap.ui.theme.ThemeSheet
+import app.wmap.wifi.connect.ConnectState
 import app.wmap.wifi.connect.ConnectState.Reason
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,6 +63,8 @@ fun WMapApp(
         }
     }
     val snackbar = remember { SnackbarHostState() }
+    val haptics = rememberHaptics()
+    OutcomeHaptics(state.connect.outcome)
     var screen by rememberSaveable { mutableStateOf(Screen.NETWORKS) }
     var isChoosingTheme by rememberSaveable { mutableStateOf(false) }
     var isPermissionBlocked by rememberSaveable { mutableStateOf(false) }
@@ -78,9 +81,14 @@ fun WMapApp(
         networks.onResume()
         onPauseOrDispose {}
     }
-    LaunchedEffect(networks) {
+    LaunchedEffect(networks, haptics) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             networks.effects.collect { effect ->
+                when (effect) {
+                    NetworksEffect.ProfileReleased -> haptics.outcome(isSuccess = true)
+                    is NetworksEffect.ReleaseFailed -> haptics.outcome(isSuccess = false)
+                    else -> Unit
+                }
                 val message = when (effect) {
                     NetworksEffect.OpenCheck -> null.also { screen = Screen.CHECK }
                     NetworksEffect.CloseCheck -> null.also { screen = Screen.NETWORKS }
@@ -162,6 +170,13 @@ fun WMapApp(
         )
     }
 }
+
+private val ConnectState.outcome: Boolean?
+    get() = when (this) {
+        ConnectState.Idle, is ConnectState.Connecting -> null
+        is ConnectState.Connected -> true
+        is ConnectState.WrongPoint, is ConnectState.TimedOut, is ConnectState.Failed -> false
+    }
 
 private fun Activity.canAskForLocation() =
     shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)

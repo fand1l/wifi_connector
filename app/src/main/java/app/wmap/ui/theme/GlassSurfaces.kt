@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.view.WindowManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,16 +17,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,9 +36,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -54,74 +55,48 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 
-/** What glass on one screen can see: panels only the wallpaper, floating controls also the panels. */
-@Immutable
-private class GlassLayers(val wallpaper: LayerBackdrop, val body: LayerBackdrop)
-
-private val LocalGlassLayers = staticCompositionLocalOf<GlassLayers> {
+/**
+ * What bars and controls of one screen see through themselves: the wallpaper with the content on it.
+ */
+private val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop> {
     error("Glass has to be inside AppSurfaces.Frame")
 }
 
+/**
+ * Liquid glass on the layer of controls. The only place that draws glass: screens never build their
+ * own out of blur, opacity and borders. Shown only while [rememberGlassAllowed] agrees.
+ */
 @SuppressLint("ModifierFactoryExtensionFunction")
 object GlassSurfaces : AppSurfaces {
-    private const val PANEL_ALPHA = 0.55f
-    private const val PRESSED_SCALE = 1.06f
+    private val PressedGrowth = 4.dp
 
     @Composable
-    override fun Frame(content: @Composable () -> Unit) {
-        val wallpaper = rememberLayerBackdrop()
-        val body = rememberLayerBackdrop()
-        val layers = remember(wallpaper, body) { GlassLayers(wallpaper, body) }
-        CompositionLocalProvider(LocalGlassLayers provides layers, content = content)
-    }
+    override fun Frame(content: @Composable () -> Unit) =
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides rememberLayerBackdrop(),
+            content = content,
+        )
 
     @Composable
     override fun Body(content: @Composable () -> Unit) {
-        val layers = LocalGlassLayers.current
         val colors = MaterialTheme.colorScheme
         Box(
             Modifier
                 .fillMaxSize()
-                .layerBackdrop(layers.body),
+                .layerBackdrop(LocalGlassBackdrop.current)
+                .drawBehind { drawWallpaper(colors) },
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(layers.wallpaper)
-                    .drawBehind { drawWallpaper(colors) },
-            )
             CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
         }
     }
 
-    override fun containerColor(color: Color) = Color.Transparent
-
-    @Composable
-    override fun panel(shape: Shape, color: Color): Modifier = Modifier.drawBackdrop(
-        backdrop = LocalGlassLayers.current.wallpaper,
-        shape = { shape },
-        effects = {
-            vibrancy()
-            blur(4.dp.toPx())
-            lens(refractionHeight = 14.dp.toPx(), refractionAmount = 28.dp.toPx())
-        },
-        highlight = { Highlight.Ambient },
-        shadow = null,
-        onDrawSurface = { drawRect(color, alpha = PANEL_ALPHA) },
-    )
-
-    @Composable
-    override fun rowShapes(index: Int, count: Int) =
-        // The glass keeps its outline, so the row inside must not morph away from it.
-        ListItemDefaults.segmentedShapes(index, count).shape.let {
-            ListItemDefaults.shapes(it, it, it, it, it, it)
-        }
+    override fun barColor(color: Color) = Color.Transparent
 
     @Composable
     override fun bar(edge: BarEdge, overlap: () -> Float): Modifier {
         val surface = MaterialTheme.colorScheme.surface
         return Modifier.drawPlainBackdrop(
-            backdrop = LocalGlassLayers.current.body,
+            backdrop = LocalGlassBackdrop.current,
             shape = { RectangleShape },
             effects = { blur(10.dp.toPx()) },
             onDrawSurface = {
@@ -142,26 +117,23 @@ object GlassSurfaces : AppSurfaces {
     }
 
     @Composable
-    override fun FloatingIconButton(
-        onClick: () -> Unit,
-        modifier: Modifier,
-        enabled: Boolean,
-        content: @Composable () -> Unit,
-    ) {
-        val interactions = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier
-                .padding(horizontal = 4.dp)
-                .then(floating(MaterialTheme.colorScheme.surface, 0.3f, 2.dp, interactions))
-                .clickable(interactions, ripple(), enabled, role = Role.Button, onClick = onClick)
-                .size(48.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(
-                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                content = content,
-            )
-        }
+    override fun Controls(content: @Composable RowScope.() -> Unit) {
+        var isPressed by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .then(interactiveGlass(MaterialTheme.colorScheme.surface, 0.3f, 2.dp, isPressed))
+                // The buttons inside handle the touches; the shared shape only reacts to them.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        isPressed = true
+                        do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
+                        isPressed = false
+                    }
+                },
+            content = content,
+        )
     }
 
     @Composable
@@ -173,10 +145,11 @@ object GlassSurfaces : AppSurfaces {
     ) {
         val colors = MaterialTheme.colorScheme
         val interactions = remember { MutableInteractionSource() }
+        val isPressed by interactions.collectIsPressedAsState()
         val tint = if (enabled) colors.primary else colors.surfaceContainerHighest
         Row(
             modifier = modifier
-                .then(floating(tint, 0.85f, 10.dp, interactions))
+                .then(interactiveGlass(tint, 0.85f, 10.dp, isPressed))
                 .clickable(interactions, ripple(), enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
@@ -190,47 +163,34 @@ object GlassSurfaces : AppSurfaces {
     }
 
     @Composable
-    override fun dialogColor(): Color {
-        val alpha = if (isWindowBlurEnabled()) 0.6f else 0.96f
-        return MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = alpha)
-    }
+    override fun dialogColor() = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f)
 
     /** A dialog is a separate window and cannot see our layers, so the system blurs behind it. */
     @Composable
     override fun DialogWindow() {
-        if (!isWindowBlurEnabled()) return
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
         val radius = with(LocalDensity.current) { 24.dp.roundToPx() }
-        SideEffect {
+        DisposableEffect(window, radius) {
             window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             window.attributes = window.attributes.apply { blurBehindRadius = radius }
-        }
-    }
-
-    /** Off in battery saver and on phones where the vendor disabled it. */
-    @Composable
-    private fun isWindowBlurEnabled(): Boolean {
-        val context = LocalContext.current
-        return remember(context) {
-            context.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND) }
         }
     }
 
     @Composable
-    private fun floating(
+    private fun interactiveGlass(
         tint: Color,
         tintAlpha: Float,
         blurRadius: Dp,
-        interactions: MutableInteractionSource,
+        isPressed: Boolean,
     ): Modifier {
-        val pressed by interactions.collectIsPressedAsState()
-        val scale by animateFloatAsState(
-            if (pressed) PRESSED_SCALE else 1f,
+        val press by animateFloatAsState(
+            if (isPressed) 1f else 0f,
             MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "press",
         )
         return Modifier.drawBackdrop(
-            backdrop = LocalGlassLayers.current.body,
+            backdrop = LocalGlassBackdrop.current,
             shape = { CircleShape },
             effects = {
                 vibrancy()
@@ -240,8 +200,10 @@ object GlassSurfaces : AppSurfaces {
             highlight = { Highlight.Default },
             shadow = { Shadow(radius = 12.dp) },
             layerBlock = {
-                scaleX = scale
-                scaleY = scale
+                // The same growth for a small and for a screen-wide button.
+                val growth = PressedGrowth.toPx() * press
+                scaleX = 1f + growth / size.width
+                scaleY = 1f + growth / size.height
             },
             onDrawSurface = { drawRect(tint, alpha = tintAlpha) },
         )

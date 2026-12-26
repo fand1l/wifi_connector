@@ -22,8 +22,11 @@ import app.wmap.ui.networks.PointDetails
 import app.wmap.ui.networks.PointUi
 import app.wmap.ui.networks.SystemActions
 import app.wmap.ui.networks.buildPointList
+import app.wmap.ui.theme.AppSurfaces
 import app.wmap.ui.theme.AppTheme
 import app.wmap.ui.theme.AppThemes
+import app.wmap.ui.theme.LocalAppSurfaces
+import app.wmap.ui.theme.MaterialSurfaces
 import app.wmap.ui.theme.ThemeOptions
 import app.wmap.ui.theme.WMapTheme
 import app.wmap.wifi.Bssid
@@ -83,7 +86,7 @@ class ScreensTest {
         dark: Boolean = false,
         theme: AppTheme = AppThemes.Dynamic,
         content: @Composable () -> Unit,
-    ) = compose.setContent { WMapTheme(theme, dark, content) }
+    ) = compose.setContent { WMapTheme(theme, dark, isGlassAllowed = true, content) }
 
     private fun shot(name: String) =
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
@@ -207,9 +210,22 @@ class ScreensTest {
         shot("glass_check")
     }
 
+    @Test fun `glass turns into solid Material when Android forbids it`() {
+        var surfaces: AppSurfaces? = null
+        compose.setContent {
+            WMapTheme(AppThemes.Glass, dark = false, isGlassAllowed = false) {
+                surfaces = LocalAppSurfaces.current
+                ThemeOptions(AppThemes.Glass, {}, isGlassAllowed = false)
+            }
+        }
+        compose.onNodeWithText("Зараз скло замінено", substring = true).assertExists()
+        assertEquals(MaterialSurfaces, surfaces)
+        shot("themes_glass_off")
+    }
+
     @Test fun `picking a theme reports it`() {
         var picked: AppTheme? = null
-        show { ThemeOptions(AppThemes.Dynamic) { picked = it } }
+        show { ThemeOptions(AppThemes.Dynamic, { picked = it }) }
         compose.onNodeWithText("Рідке скло").performClick()
         assertEquals(AppThemes.Glass, picked)
         shot("themes")

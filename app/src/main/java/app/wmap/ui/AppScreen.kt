@@ -24,15 +24,15 @@ fun AppScreen(
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
+    navigationIcon: @Composable (() -> Unit)? = null,
+    actions: @Composable (RowScope.() -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val surfaces = LocalAppSurfaces.current
-    val barColor = surfaces.containerColor(MaterialTheme.colorScheme.surface)
-    val scrolledBarColor = surfaces.containerColor(MaterialTheme.colorScheme.surfaceContainer)
+    val barColor = surfaces.barColor(MaterialTheme.colorScheme.surface)
+    val scrolledBarColor = surfaces.barColor(MaterialTheme.colorScheme.surfaceContainer)
     surfaces.Frame {
         Scaffold(
             modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -44,8 +44,8 @@ fun AppScreen(
                     title = { Text(title) },
                     modifier = surfaces.bar(BarEdge.TOP) { scrollBehavior.state.collapsedFraction },
                     subtitle = subtitle?.let { { Text(it) } },
-                    navigationIcon = navigationIcon,
-                    actions = actions,
+                    navigationIcon = { navigationIcon?.let { surfaces.Controls { it() } } },
+                    actions = { actions?.let { surfaces.Controls(it) } },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = barColor,
                         scrolledContainerColor = scrolledBarColor,

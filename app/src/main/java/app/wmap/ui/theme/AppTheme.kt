@@ -46,7 +46,11 @@ object AppThemes {
         id = "glass",
         title = R.string.theme_glass,
         description = R.string.theme_glass_text,
-        colors = wallpaperColors,
+        colors = { context, dark ->
+            val colors = wallpaperColors(context, dark)
+            // Grey cards look dirty on the coloured background of this theme.
+            if (dark) colors else colors.copy(surfaceContainer = colors.surfaceContainerLowest)
+        },
         surfaces = GlassSurfaces,
     )
 
@@ -59,14 +63,17 @@ object AppThemes {
 fun WMapTheme(
     theme: AppTheme = AppThemes.Dynamic,
     dark: Boolean = isSystemInDarkTheme(),
+    isGlassAllowed: Boolean = rememberGlassAllowed(),
     content: @Composable () -> Unit,
 ) {
+    // Never a paler imitation of glass: when it is not allowed, the app is plain Material.
+    val shown = if (theme == AppThemes.Glass && !isGlassAllowed) AppThemes.Dynamic else theme
     MaterialExpressiveTheme(
-        colorScheme = theme.colors(LocalContext.current, dark),
-        motionScheme = theme.motion,
-        shapes = theme.shapes,
-        typography = theme.typography,
+        colorScheme = shown.colors(LocalContext.current, dark),
+        motionScheme = shown.motion,
+        shapes = shown.shapes,
+        typography = shown.typography,
     ) {
-        CompositionLocalProvider(LocalAppSurfaces provides theme.surfaces, content = content)
+        CompositionLocalProvider(LocalAppSurfaces provides shown.surfaces, content = content)
     }
 }

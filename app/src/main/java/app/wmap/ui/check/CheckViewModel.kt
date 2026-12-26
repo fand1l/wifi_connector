@@ -22,8 +22,11 @@ data class CheckUiState(
     val internet: InternetResult? = null,
     val speed: Speed = Speed(),
     val isMeasuringSpeed: Boolean = false,
-    val speedFailed: Boolean = false,
-)
+    /** Null until a measurement has run to the end. */
+    val speedOutcome: Boolean? = null,
+) {
+    val speedFailed: Boolean get() = speedOutcome == false
+}
 
 @HiltViewModel
 class CheckViewModel @Inject constructor(private val probe: NetworkProbe) : ViewModel() {
@@ -51,15 +54,17 @@ class CheckViewModel @Inject constructor(private val probe: NetworkProbe) : View
 
     fun measureSpeed(network: Network) {
         speedJob?.cancel()
-        _uiState.update { it.copy(speed = Speed(), isMeasuringSpeed = true, speedFailed = false) }
+        _uiState.update { it.copy(speed = Speed(), isMeasuringSpeed = true, speedOutcome = null) }
         speedJob = viewModelScope.launch {
             probe.measureSpeed(network)
                 .catch { error ->
                     if (error !is IOException) throw error
-                    _uiState.update { it.copy(speedFailed = true) }
+                    _uiState.update { it.copy(speedOutcome = false) }
                 }
                 .collect { speed -> _uiState.update { it.copy(speed = speed) } }
-            _uiState.update { it.copy(isMeasuringSpeed = false) }
+            _uiState.update {
+                it.copy(isMeasuringSpeed = false, speedOutcome = it.speedOutcome ?: true)
+            }
         }
     }
 

@@ -12,7 +12,7 @@ import app.wmap.ui.theme.LocalAppSurfaces
 fun AppSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val surfaces = LocalAppSurfaces.current
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = rememberHaptics().tap(onDismiss),
         sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
