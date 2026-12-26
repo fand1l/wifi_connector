@@ -22,6 +22,7 @@ import app.wmap.ui.SignalBars
 import app.wmap.ui.ageLabel
 import app.wmap.ui.channelLabel
 import app.wmap.ui.label
+import app.wmap.ui.theme.LocalAppSurfaces
 import app.wmap.wifi.Security
 
 private const val STALE_AFTER_MS = 30_000L
@@ -39,13 +40,14 @@ fun PointRow(
 ) {
     val point = item.point
     val scheme = MaterialTheme.colorScheme
+    val surfaces = LocalAppSurfaces.current
+    val shapes = surfaces.rowShapes(index, count)
+    val color = if (isCurrent) scheme.primaryContainer else scheme.surfaceContainer
     SegmentedListItem(
         onClick = onClick,
-        shapes = ListItemDefaults.segmentedShapes(index, count),
-        modifier = modifier,
-        colors = ListItemDefaults.segmentedColors(
-            containerColor = if (isCurrent) scheme.primaryContainer else scheme.surfaceContainer,
-        ),
+        shapes = shapes,
+        modifier = modifier.then(surfaces.panel(shapes.shape, color)),
+        colors = ListItemDefaults.segmentedColors(containerColor = surfaces.containerColor(color)),
         onLongClick = onDetails,
         leadingContent = {
             Column(

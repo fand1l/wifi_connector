@@ -18,5 +18,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "w_map"
+rootProject.name = "WifiConnector"
 include(":app")

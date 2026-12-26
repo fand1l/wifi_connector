@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">w_map</string>
+    <string name="app_name">Wifi Connector</string>
 
     <string name="networks_title">Точки доступу</string>
     <string name="networks_never_scanned">Ще не сканували</string>
@@ -45,7 +45,7 @@
     <string name="details_shizuku_hint">Для підключення потрібен Shizuku.</string>
 
     <string name="permission_title">Потрібна точна геолокація</string>
-    <string name="permission_text">Android показує точки доступу лише додаткам із цим дозволом. Місце w_map не визначає і нікуди не надсилає.</string>
+    <string name="permission_text">Android показує точки доступу лише додаткам із цим дозволом. Місце Wifi Connector не визначає і нікуди не надсилає.</string>
     <string name="permission_action">Дозволити</string>
     <string name="permission_settings">Відкрити налаштування</string>
     <string name="location_title">Увімкніть геолокацію</string>
@@ -61,10 +61,10 @@
     <string name="shizuku_not_running_text">Після перезавантаження телефона його треба запустити знову.</string>
     <string name="shizuku_not_running_action">Відкрити Shizuku</string>
     <string name="shizuku_no_permission_title">Shizuku чекає на дозвіл</string>
-    <string name="shizuku_no_permission_text">Дозвольте w_map виконувати команди Wi-Fi.</string>
+    <string name="shizuku_no_permission_text">Дозвольте Wifi Connector виконувати команди Wi-Fi.</string>
     <string name="shizuku_no_permission_action">Дозволити</string>
     <string name="shizuku_denied_title">Доступ до Shizuku заборонено</string>
-    <string name="shizuku_denied_text">Увімкніть w_map у списку дозволених додатків Shizuku.</string>
+    <string name="shizuku_denied_text">Увімкніть Wifi Connector у списку дозволених додатків Shizuku.</string>
 
     <string name="pinned_title">Мережу %s прив’язано до однієї точки</string>
     <string name="pinned_text">Поки перевірку не завершено, телефон не підключатиметься сам до інших точок із цією назвою.</string>
@@ -91,7 +91,7 @@
     <string name="connect_check">Перевірити</string>
 
     <string name="passphrase_title">Пароль мережі %s</string>
-    <string name="passphrase_text">Пароль не зберігається у w_map.</string>
+    <string name="passphrase_text">Пароль не зберігається у Wifi Connector.</string>
     <string name="passphrase_label">Пароль</string>
     <string name="passphrase_confirm">Продовжити</string>
 
@@ -115,4 +115,10 @@
     <string name="check_return">Завершити і повернутися на %s</string>
     <string name="check_finish">Завершити перевірку</string>
     <string name="check_no_working">Щоб повертатися одним натисканням, позначте свій роутер у деталях точки.</string>
+
+    <string name="theme_title">Тема</string>
+    <string name="theme_dynamic">Material</string>
+    <string name="theme_dynamic_text">Кольори ваших шпалер, суцільні поверхні</string>
+    <string name="theme_glass">Рідке скло</string>
+    <string name="theme_glass_text">Напівпрозорі поверхні, що заломлюють усе під собою</string>
 </resources>

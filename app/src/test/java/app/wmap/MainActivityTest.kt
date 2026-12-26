@@ -6,8 +6,13 @@ import android.location.LocationManager
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -30,6 +35,21 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntilExactlyOneExists(hasText("Потрібна точна геолокація"), 10_000)
             compose.waitUntilExactlyOneExists(hasText("Shizuku не встановлено"), 10_000)
+        }
+    }
+
+    @Test fun `glass theme is picked from the bar and remembered`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntilExactlyOneExists(hasContentDescription("Тема"), 10_000)
+            compose.onNodeWithContentDescription("Тема").performClick()
+            compose.waitUntilExactlyOneExists(hasText("Рідке скло"), 10_000)
+            compose.onNodeWithText("Рідке скло").performClick()
+            compose.waitUntilExactlyOneExists(hasText("Рідке скло") and isSelected(), 10_000)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntilExactlyOneExists(hasContentDescription("Тема"), 10_000)
+            compose.onNodeWithContentDescription("Тема").performClick()
+            compose.waitUntilExactlyOneExists(hasText("Рідке скло") and isSelected(), 10_000)
         }
     }
 

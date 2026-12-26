@@ -32,6 +32,8 @@ import app.wmap.ui.networks.NetworksEffect
 import app.wmap.ui.networks.NetworksScreen
 import app.wmap.ui.networks.NetworksViewModel
 import app.wmap.ui.networks.SystemActions
+import app.wmap.ui.theme.AppTheme
+import app.wmap.ui.theme.ThemeSheet
 import app.wmap.wifi.connect.ConnectState.Reason
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,6 +42,8 @@ private enum class Screen { NETWORKS, CHECK }
 
 @Composable
 fun WMapApp(
+    theme: AppTheme,
+    onSelectTheme: (AppTheme) -> Unit,
     networks: NetworksViewModel = hiltViewModel(),
     checks: CheckViewModel = hiltViewModel(),
 ) {
@@ -59,6 +63,7 @@ fun WMapApp(
     }
     val snackbar = remember { SnackbarHostState() }
     var screen by rememberSaveable { mutableStateOf(Screen.NETWORKS) }
+    var isChoosingTheme by rememberSaveable { mutableStateOf(false) }
     var isPermissionBlocked by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -126,6 +131,7 @@ fun WMapApp(
                     )
                 },
                 onCheck = { screen = Screen.CHECK },
+                onChooseTheme = { isChoosingTheme = true },
                 snackbar = snackbar,
             )
 
@@ -145,6 +151,9 @@ fun WMapApp(
         }
     }
 
+    if (isChoosingTheme) {
+        ThemeSheet(theme, onSelectTheme, onDismiss = { isChoosingTheme = false })
+    }
     state.local.passphraseRequest?.let { request ->
         PassphraseDialog(
             networkName = request.profile.ssid.text,

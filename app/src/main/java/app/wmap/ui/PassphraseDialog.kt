@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.wmap.R
+import app.wmap.ui.theme.LocalAppSurfaces
 
 private const val MIN_LENGTH = 8
 
@@ -19,10 +20,13 @@ private const val MIN_LENGTH = 8
 fun PassphraseDialog(networkName: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     // Deliberately not saveable: the passphrase must not end up in the saved instance state.
     val passphrase = remember { TextFieldState() }
+    val surfaces = LocalAppSurfaces.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = surfaces.dialogColor(),
         title = { Text(stringResource(R.string.passphrase_title, networkName)) },
         text = {
+            surfaces.DialogWindow()
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.passphrase_text))
                 OutlinedSecureTextField(

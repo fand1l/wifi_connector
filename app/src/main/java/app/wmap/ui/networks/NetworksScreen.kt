@@ -11,22 +11,16 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -35,11 +29,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.wmap.R
 import app.wmap.shizuku.ShizukuState
+import app.wmap.ui.AppScreen
 import app.wmap.ui.ConnectCard
 import app.wmap.ui.Notice
 import app.wmap.ui.NoticeIcon
 import app.wmap.ui.ageLabel
 import app.wmap.ui.label
+import app.wmap.ui.theme.LocalAppSurfaces
 import app.wmap.wifi.Bssid
 import app.wmap.wifi.connect.ConnectState
 
@@ -61,39 +57,36 @@ fun NetworksScreen(
     actions: NetworksActions,
     system: SystemActions,
     onCheck: () -> Unit,
+    onChooseTheme: () -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = SnackbarHostState(),
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var detailsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val surfaces = LocalAppSurfaces.current
 
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.networks_title)) },
-                subtitle = {
-                    Text(
-                        state.lastSeenAtElapsedMs
-                            ?.let { stringResource(R.string.networks_updated, ageLabel(nowElapsedMs - it)) }
-                            ?: stringResource(R.string.networks_never_scanned),
+    AppScreen(
+        title = stringResource(R.string.networks_title),
+        snackbar = snackbar,
+        modifier = modifier,
+        subtitle = state.lastSeenAtElapsedMs
+            ?.let { stringResource(R.string.networks_updated, ageLabel(nowElapsedMs - it)) }
+            ?: stringResource(R.string.networks_never_scanned),
+        actions = {
+            surfaces.FloatingIconButton(onChooseTheme, Modifier, enabled = true) {
+                Icon(painterResource(R.drawable.ic_palette), stringResource(R.string.theme_title))
+            }
+            surfaces.FloatingIconButton(
+                actions::onRefresh, Modifier, enabled = !state.local.isScanning,
+            ) {
+                if (state.local.isScanning) {
+                    LoadingIndicator(Modifier.size(32.dp))
+                } else {
+                    Icon(
+                        painterResource(R.drawable.ic_refresh),
+                        stringResource(R.string.networks_refresh),
                     )
-                },
-                actions = {
-                    IconButton(actions::onRefresh, enabled = !state.local.isScanning) {
-                        if (state.local.isScanning) {
-                            LoadingIndicator(Modifier.size(32.dp))
-                        } else {
-                            Icon(
-                                painterResource(R.drawable.ic_refresh),
-                                stringResource(R.string.networks_refresh),
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scroll,
-            )
+                }
+            }
         },
     ) { insets ->
         val onRowClick = { item: PointUi ->

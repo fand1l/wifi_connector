@@ -15,8 +15,8 @@ android {
         applicationId = "app.wmap"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -43,6 +43,8 @@ android {
         unitTests.all {
             it.maxParallelForks = 2
             it.systemProperty("roborazzi.test.record", "true")
+            // Shaders and blur are drawn only by the hardware renderer.
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         }
     }
 }
@@ -71,6 +73,7 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    implementation(libs.backdrop)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

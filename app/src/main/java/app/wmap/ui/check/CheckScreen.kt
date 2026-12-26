@@ -11,12 +11,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +28,7 @@ import app.wmap.R
 import app.wmap.check.InternetResult
 import app.wmap.check.NetworkProbe
 import app.wmap.check.Speed
+import app.wmap.ui.AppScreen
 import app.wmap.ui.ConnectCard
 import app.wmap.ui.Notice
 import app.wmap.ui.NoticeIcon
@@ -39,6 +36,8 @@ import app.wmap.ui.networks.NetworksActions
 import app.wmap.ui.networks.NetworksUiState
 import app.wmap.ui.networks.PointRow
 import app.wmap.ui.networks.nameOf
+import app.wmap.ui.theme.BarEdge
+import app.wmap.ui.theme.LocalAppSurfaces
 import app.wmap.wifi.connect.ConnectState
 import kotlinx.coroutines.delay
 
@@ -59,18 +58,15 @@ fun CheckScreen(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = SnackbarHostState(),
 ) {
-    Scaffold(
+    val surfaces = LocalAppSurfaces.current
+    AppScreen(
+        title = stringResource(R.string.check_title),
+        snackbar = snackbar,
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.check_title)) },
-                navigationIcon = {
-                    IconButton(onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
-            )
+        navigationIcon = {
+            surfaces.FloatingIconButton(onBack, Modifier, enabled = true) {
+                Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+            }
         },
         bottomBar = { FinishBar(state, actions) },
     ) { insets ->
@@ -209,9 +205,11 @@ private fun SpeedValue(label: Int, mbps: Double) {
 @Composable
 private fun FinishBar(state: NetworksUiState, actions: NetworksActions) {
     val working = state.working
+    val surfaces = LocalAppSurfaces.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(surfaces.bar(BarEdge.BOTTOM) { 1f })
             .navigationBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -223,7 +221,7 @@ private fun FinishBar(state: NetworksUiState, actions: NetworksActions) {
                 textAlign = TextAlign.Center,
             )
         }
-        Button(
+        surfaces.MainButton(
             onClick = if (working != null) actions::onReturnToWorking else actions::onFinishCheck,
             enabled = state.canConnect && !state.isConnecting,
             modifier = Modifier

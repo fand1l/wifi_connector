@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import app.wmap.check.InternetResult
 import app.wmap.check.Speed
 import app.wmap.data.KnownPoint
@@ -20,6 +22,9 @@ import app.wmap.ui.networks.PointDetails
 import app.wmap.ui.networks.PointUi
 import app.wmap.ui.networks.SystemActions
 import app.wmap.ui.networks.buildPointList
+import app.wmap.ui.theme.AppTheme
+import app.wmap.ui.theme.AppThemes
+import app.wmap.ui.theme.ThemeOptions
 import app.wmap.ui.theme.WMapTheme
 import app.wmap.wifi.Bssid
 import app.wmap.wifi.Security
@@ -74,8 +79,11 @@ class ScreensTest {
         connection = WifiConnection(network, on, emptySet()),
     )
 
-    private fun show(dark: Boolean = false, content: @Composable () -> Unit) =
-        compose.setContent { WMapTheme(dark = dark, content = content) }
+    private fun show(
+        dark: Boolean = false,
+        theme: AppTheme = AppThemes.Dynamic,
+        content: @Composable () -> Unit,
+    ) = compose.setContent { WMapTheme(theme, dark, content) }
 
     private fun shot(name: String) =
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
@@ -84,11 +92,16 @@ class ScreensTest {
         state: NetworksUiState,
         actions: NetworksActions = object : NetworksActions {},
         dark: Boolean = false,
-    ) = show(dark) {
-        NetworksScreen(state, NOW, false, actions, SystemActions(), onCheck = {})
+        theme: AppTheme = AppThemes.Dynamic,
+    ) = show(dark, theme) {
+        NetworksScreen(state, NOW, false, actions, SystemActions(), onCheck = {}, onChooseTheme = {})
     }
 
-    private fun showCheck(state: NetworksUiState, check: CheckUiState) = show {
+    private fun showCheck(
+        state: NetworksUiState,
+        check: CheckUiState,
+        theme: AppTheme = AppThemes.Dynamic,
+    ) = show(theme = theme) {
         CheckScreen(state, check, NOW, object : NetworksActions {}, {}, {}, {}, {}, {})
     }
 
@@ -153,6 +166,53 @@ class ScreensTest {
         compose.mainClock.advanceTimeBy(4_000)
         compose.onNodeWithText("Телефон обрав іншу точку").assertExists()
         shot("check_moved")
+    }
+
+    @Test fun `glass list still connects by tap`() {
+        var tapped: AccessPoint? = null
+        showList(state(), object : NetworksActions {
+            override fun onConnect(point: AccessPoint) { tapped = point }
+        }, theme = AppThemes.Glass)
+        shot("glass_list")
+        compose.onNodeWithText("74:24:9f:11:22:33").performClick()
+        assertEquals(fresh, tapped)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h560dp-xhdpi")
+    fun `glass bar and buttons refract the list under them`() {
+        showList(state(), theme = AppThemes.Glass)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f) }
+        shot("glass_list_scrolled")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h560dp-xhdpi")
+    fun `glass finish button floats over the cards`() {
+        showCheck(state(), CheckUiState(InternetResult.Online(38)), AppThemes.Glass)
+        shot("glass_check_small")
+    }
+
+    @Test fun `glass list in dark theme`() {
+        showList(state(), dark = true, theme = AppThemes.Glass)
+        shot("glass_list_dark")
+    }
+
+    @Test fun `glass check`() {
+        showCheck(
+            state(on = fresh).copy(pinned = listOf(profile)),
+            CheckUiState(InternetResult.Offline, Speed(212.4, 24.6)),
+            AppThemes.Glass,
+        )
+        shot("glass_check")
+    }
+
+    @Test fun `picking a theme reports it`() {
+        var picked: AppTheme? = null
+        show { ThemeOptions(AppThemes.Dynamic) { picked = it } }
+        compose.onNodeWithText("Рідке скло").performClick()
+        assertEquals(AppThemes.Glass, picked)
+        shot("themes")
     }
 
     private companion object {
