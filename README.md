@@ -6,7 +6,7 @@ Android-додаток, який показує кожну точку досту
 
 Теми «Material» і «Рідке скло» перемикає іконка палітри вгорі списку.
 
-Скло малює [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0), шрифти теми — Inter і Geist Mono (OFL). Тексти ліцензій лежать в `app/src/main/assets/licenses`.
+Скло малює [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) (Apache 2.0), рух перенесено з [LiquidDroid](https://github.com/NiladriHazra/LiquidDroid) (Apache 2.0), шрифти теми — Inter і Geist Mono (OFL). Тексти ліцензій лежать в `app/src/main/assets/licenses`.
 
 ## Збірка
 

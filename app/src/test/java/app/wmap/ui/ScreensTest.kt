@@ -292,6 +292,26 @@ class ScreensTest {
         compose.onNodeWithText("Точки").performTouchInput { up() }
     }
 
+    @Test
+    @Config(qualifiers = "w400dp-h560dp-xhdpi")
+    fun `glass tab bar folds while the list scrolls down`() {
+        showList(state(), theme = AppThemes.Glass)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.6f, endY = bottom * 0.2f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Перевірка").assertDoesNotExist()
+        shot("glass_folded")
+    }
+
+    @Test fun `glass list bounces with its title`() {
+        showList(state(), theme = AppThemes.Glass)
+        compose.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 40f)) }
+        }
+        shot("glass_bounce")
+        compose.onRoot().performTouchInput { up() }
+    }
+
     @Test fun `glass tabs switch screens`() {
         var tab by mutableIntStateOf(0)
         compose.setContent {

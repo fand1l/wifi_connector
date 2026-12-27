@@ -1,10 +1,18 @@
 package app.wmap.ui.kit.glass
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +75,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -77,6 +87,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wmap.R
@@ -96,7 +107,6 @@ import kotlin.math.roundToInt
 
 private val BarHeight = 52.dp
 private val CardRadius = 26.dp
-private val AccessoryGap = 10.dp
 
 /** The connected point is brighter than its neighbours. */
 private const val CURRENT_FILL = 0.66f
@@ -126,6 +136,8 @@ object GlassKit : DesignKit {
     override val rowGap = 8.dp
     override val hasAccessory = true
 
+    override fun tabTransition() = fadeIn(tween(200)) togetherWith fadeOut(tween(160))
+
     @Composable
     override fun Root(
         tabs: List<Tab>,
@@ -137,6 +149,9 @@ object GlassKit : DesignKit {
         val backdrop = rememberLayerBackdrop()
         val wallpaper = rememberLayerBackdrop()
         val overlays = remember { OverlayHost() }
+        val density = LocalDensity.current
+        val fold = remember(density) { TabBarFold(density) }
+        LaunchedEffect(selected) { fold.unfold() }
         val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val margin = navigation.coerceAtLeast(12.dp) + 4.dp
         CompositionLocalProvider(
@@ -154,17 +169,14 @@ object GlassKit : DesignKit {
                         .layerBackdrop(backdrop),
                 ) {
                     Wallpaper(Modifier.layerBackdrop(wallpaper))
-                    content()
+                    Box(Modifier.nestedScroll(fold)) { content() }
                 }
-                Row(
+                GlassTabBar(
+                    tabs, selected, onSelect, fold, backdrop,
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = margin),
-                    horizontalArrangement = Arrangement.spacedBy(AccessoryGap),
-                ) {
-                    LiquidTabs(tabs, selected, onSelect, backdrop)
-                    GlassIcons(listOf(accessory), backdrop, GlassDepth.REGULAR, TabBarHeight)
-                }
+                ) { GlassIcons(listOf(accessory), backdrop, GlassDepth.REGULAR, null, it) }
                 overlays.Content(backdrop)
             }
         }
@@ -217,8 +229,13 @@ object GlassKit : DesignKit {
         val bottom = tabBar +
             if (bottomBar != null) with(density) { bottomBarPx.toDp() } + 12.dp else 12.dp
         val screen = rememberLayerBackdrop()
+        val bounce = remember { Bounce() }
+        val overscroll = remember { BounceFactory(bounce) }
         val backdrop = rememberCombinedBackdrop(LocalWallpaper.current, screen)
-        CompositionLocalProvider(LocalScreenBackdrop provides backdrop) {
+        CompositionLocalProvider(
+            LocalScreenBackdrop provides backdrop,
+            LocalOverscrollFactory provides overscroll,
+        ) {
             Box(
                 modifier
                     .fillMaxSize()
@@ -237,7 +254,8 @@ object GlassKit : DesignKit {
                     LargeTitle(
                         title, subtitle,
                         Modifier.offset {
-                            IntOffset(0, (barBottom.toPx() + scroll.heightOffset).roundToInt())
+                            val pulled = bounce.offset.coerceAtLeast(0f)
+                            IntOffset(0, (barBottom.toPx() + scroll.heightOffset + pulled).roundToInt())
                         },
                     )
                     content(PaddingValues(top = top, bottom = bottom))
@@ -348,12 +366,13 @@ object GlassKit : DesignKit {
     }
 
     /** Neighbouring buttons share one piece of glass. */
+    /** @param height null fills the place given by the parent. */
     @Composable
     private fun GlassIcons(
         actions: List<IconAction>,
         backdrop: Backdrop,
         depth: GlassDepth,
-        height: Dp,
+        height: Dp?,
         modifier: Modifier = Modifier,
     ) {
         val press = rememberLiquidPress()
@@ -372,7 +391,13 @@ object GlassKit : DesignKit {
                             onClick = action.onClick,
                         )
                         .semantics { contentDescription = action.label }
-                        .size(if (actions.size == 1) height else height + 4.dp, height),
+                        .then(
+                            if (height == null) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier.size(if (actions.size == 1) height else height + 4.dp, height)
+                            },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (action.isBusy) {
@@ -443,18 +468,22 @@ object GlassKit : DesignKit {
     ) {
         val scheme = MaterialTheme.colorScheme
         val shape = remember { RoundedRectangle(CardRadius) }
+        val interactions = remember { MutableInteractionSource() }
+        val press = rememberLiquidPress()
+        LaunchedEffect(press, interactions) { press.follow(interactions) }
         Row(
             modifier
                 .fillMaxWidth()
                 .glass(
                     LocalWallpaper.current, shape, GlassDepth.PLATE,
                     fill = if (isCurrent && !isDarkGlass) CURRENT_FILL else Float.NaN,
+                    press = press,
                 )
                 .clip(shape)
                 .then(
                     if (onClick != null) {
                         Modifier.combinedClickable(
-                            null, PressShade,
+                            interactions, null,
                             onLongClick = onLongClick,
                             onClick = onClick,
                         )
@@ -778,15 +807,34 @@ object GlassKit : DesignKit {
     ) {
         val interactions = remember { MutableInteractionSource() }
         val isPressed by interactions.collectIsPressedAsState()
+        val place = if (isOn) 1f else 0f
+        val lens = rememberLiquidLens(place, LensMotion.Switch)
+        LaunchedEffect(isPressed, isOn) { if (isPressed) lens.press() else lens.release(place) }
+        val travel = with(LocalDensity.current) { ToggleTravel.toPx() }
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         GroupRow(
-            Modifier.toggleable(
-                isOn, interactions, null,
-                role = Role.Switch,
-                onValueChange = onChange,
-            ),
+            Modifier
+                .draggable(
+                    rememberDraggableState { delta ->
+                        lens.follow((lens.target + delta / travel).coerceIn(0f, 1f))
+                    },
+                    Orientation.Horizontal,
+                    onDragStarted = { lens.press() },
+                    onDragStopped = {
+                        val isNowOn = lens.target > 0.5f
+                        lens.release(if (isNowOn) 1f else 0f)
+                        if (isNowOn != isOn) onChange(isNowOn)
+                    },
+                    reverseDirection = isRtl,
+                )
+                .toggleable(
+                    isOn, interactions, null,
+                    role = Role.Switch,
+                    onValueChange = onChange,
+                ),
         ) {
             TwoLines(title, text)
-            LiquidToggle(isOn, isPressed)
+            LiquidToggle(lens)
         }
     }
 

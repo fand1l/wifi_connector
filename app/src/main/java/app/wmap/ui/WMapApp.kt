@@ -123,7 +123,8 @@ fun WMapApp(
         Tab(R.drawable.ic_tab_wifi, stringResource(R.string.tab_networks)),
         Tab(R.drawable.ic_tab_speed, stringResource(R.string.tab_check)),
     )
-    LocalDesignKit.current.Root(
+    val kit = LocalDesignKit.current
+    kit.Root(
         tabs = tabs,
         selected = screen.ordinal,
         onSelect = {
@@ -137,7 +138,7 @@ fun WMapApp(
             onClick = haptics.tap(networks::onRefresh),
         ),
     ) {
-        AnimatedContent(screen, label = "screen") { shown ->
+        AnimatedContent(screen, transitionSpec = { kit.tabTransition() }, label = "screen") { shown ->
             when (shown) {
                 Screen.NETWORKS -> NetworksScreen(
                     state = state,

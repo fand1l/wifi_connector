@@ -1,6 +1,7 @@
 /*
  * Adapted from InteractiveHighlight and LiquidButton of the Backdrop catalog,
- * https://github.com/Kyant0/AndroidLiquidGlass, Apache License 2.0.
+ * https://github.com/Kyant0/AndroidLiquidGlass, Apache License 2.0. The glow that spreads after a
+ * release is timed as in LiquidDroid, https://github.com/NiladriHazra/LiquidDroid, same license.
  * Changed: a gradient instead of a runtime shader, one class for the glow and the deformation.
  */
 package app.wmap.ui.kit.glass
@@ -10,6 +11,8 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -36,6 +39,8 @@ import kotlinx.coroutines.launch
 class LiquidPress(private val scope: CoroutineScope) {
     private val progress = Animatable(0f, 0.001f)
     private val position = Animatable(Offset.Zero, Offset.VectorConverter)
+    private val light = Animatable(0f, 0.001f)
+    private val spread = Animatable(0f, 0.001f)
     private var start = Offset.Zero
 
     val layerBlock: GraphicsLayerScope.() -> Unit = {
@@ -55,16 +60,17 @@ class LiquidPress(private val scope: CoroutineScope) {
     }
 
     val highlight: Modifier = Modifier.drawWithContent {
-        val strength = progress.value
+        val strength = light.value.coerceIn(0f, 1f)
         if (strength > 0f) {
             drawRect(Color.White, alpha = 0.08f * strength, blendMode = BlendMode.Plus)
             drawRect(
                 Brush.radialGradient(
                     listOf(Color.White, Color.White.copy(alpha = 0f)),
                     center = position.value,
-                    radius = size.minDimension * 1.5f,
+                    radius = (size.minDimension * 0.75f).coerceAtMost(80.dp.toPx()) *
+                        (1f + 3f * spread.value),
                 ),
-                alpha = 0.18f * strength,
+                alpha = 0.28f * strength,
                 blendMode = BlendMode.Plus,
             )
         }
@@ -75,17 +81,38 @@ class LiquidPress(private val scope: CoroutineScope) {
     val gesture: Modifier = Modifier.pointerInput(this) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            start = down.position
-            scope.launch { position.snapTo(start) }
-            scope.launch { progress.animateTo(1f, spring(0.5f, 300f)) }
+            press(down.position)
             do {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change != null) scope.launch { position.snapTo(change.position) }
             } while (event.changes.any { it.pressed })
-            scope.launch { progress.animateTo(0f, spring(0.5f, 300f)) }
-            scope.launch { position.animateTo(start, spring(0.5f, 300f)) }
+            release()
         }
+    }
+
+    /** For a control that reports its presses itself, such as a row of a scrolling list. */
+    suspend fun follow(interactions: InteractionSource) =
+        interactions.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> press(interaction.pressPosition)
+                is PressInteraction.Release, is PressInteraction.Cancel -> release()
+            }
+        }
+
+    private fun press(at: Offset) {
+        start = at
+        scope.launch { position.snapTo(at) }
+        scope.launch { progress.animateTo(1f, iosSpring(0.36f, 0.5f)) }
+        scope.launch { light.animateTo(1f, iosSpring(0.1f, 1f)) }
+        scope.launch { spread.snapTo(0f) }
+    }
+
+    private fun release() {
+        scope.launch { progress.animateTo(0f, iosSpring(0.36f, 0.5f)) }
+        scope.launch { position.animateTo(start, spring(0.5f, 300f)) }
+        scope.launch { light.animateTo(0f, iosSpring(0.5f, 1f)) }
+        scope.launch { spread.animateTo(1f, iosSpring(0.5f, 1f)) }
     }
 }
 

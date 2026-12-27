@@ -1,5 +1,10 @@
 package app.wmap.ui.kit
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,6 +70,10 @@ object MaterialKit : DesignKit {
     override val bssidFont = FontFamily.Monospace
     override val rowGap = 2.dp
     override val hasAccessory = false
+
+    // The default of AnimatedContent.
+    override fun tabTransition() =
+        fadeIn(tween(220, 90)) + scaleIn(tween(220, 90), 0.92f) togetherWith fadeOut(tween(90))
 
     @Composable
     override fun Root(

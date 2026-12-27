@@ -1,6 +1,7 @@
 package app.wmap.ui.kit
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.ContentTransform
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.input.TextFieldState
@@ -47,6 +48,8 @@ interface DesignKit {
 
     /** Whether [Root] shows its accessory, so that screens do not repeat it among their actions. */
     val hasAccessory: Boolean
+
+    fun tabTransition(): ContentTransform
 
     /**
      * Wraps the whole app. [tabs] are shown only by kits that navigate with a tab bar.

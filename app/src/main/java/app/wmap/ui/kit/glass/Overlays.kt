@@ -2,7 +2,7 @@ package app.wmap.ui.kit.glass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -58,6 +58,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -144,7 +145,8 @@ internal fun GlassSheet(
 ) {
     val scope = rememberCoroutineScope()
     val dismiss by rememberUpdatedState(onDismiss)
-    val drag = remember { SheetDrag(scope) { dismiss() } }
+    val stretch = with(LocalDensity.current) { 55.dp.toPx() }
+    val drag = remember { SheetDrag(scope, stretch) { dismiss() } }
     val shape = remember { RoundedRectangle(38.dp) }
     LaunchedEffect(isOpen, drag.height > 0) {
         if (drag.height > 0) {
@@ -177,6 +179,8 @@ internal fun GlassSheet(
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                 LocalIsOnGlass provides true,
+                // The sheet itself follows the finger past the edge of its content.
+                LocalOverscrollFactory provides null,
             ) {
                 Box(
                     Modifier
@@ -229,8 +233,11 @@ private fun CloseButton(onClick: () -> Unit) = Box(
 
 /** Lets the sheet be pulled down by its header or by content that is already scrolled to the top. */
 @Stable
-private class SheetDrag(private val scope: CoroutineScope, private val onDismiss: () -> Unit) :
-    NestedScrollConnection {
+private class SheetDrag(
+    private val scope: CoroutineScope,
+    private val maxStretch: Float,
+    private val onDismiss: () -> Unit,
+) : NestedScrollConnection {
     private val position = Animatable(0f)
     var height by mutableIntStateOf(0)
     var isPlaced by mutableStateOf(false)
@@ -244,22 +251,29 @@ private class SheetDrag(private val scope: CoroutineScope, private val onDismiss
             position.snapTo(height.toFloat())
             isPlaced = true
         }
-        position.animateTo(0f, spring(0.86f, 380f))
+        position.animateTo(0f, iosSpring(0.335f, 0.8f, 0.5f))
     }
 
     suspend fun close() {
-        position.animateTo(height + 100f, spring(1f, 500f, 1f))
+        position.animateTo(height + 100f, iosSpring(0.335f, 1f, 1f))
     }
 
     fun moveBy(delta: Float) {
-        scope.launch { position.snapTo((offset + delta).coerceAtLeast(0f)) }
+        // Upwards the sheet has nowhere to go and only gives a little.
+        val resistance = if (offset < 0f || offset + delta < 0f) {
+            (1f + offset.coerceAtMost(0f) / maxStretch).coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+        scope.launch { position.snapTo(offset + delta * resistance) }
     }
 
     fun settle(velocity: Float) {
-        if (offset > height * 0.3f || velocity > 1_500f) {
+        // Where the sheet would stop by itself decides, so a short flick is enough.
+        if (offset + velocity * 0.25f > height / 2f) {
             onDismiss()
         } else {
-            scope.launch { position.animateTo(0f, spring(0.86f, 380f), velocity) }
+            scope.launch { position.animateTo(0f, iosSpring(0.335f, 0.8f, 0.5f), velocity) }
         }
     }
 
@@ -301,7 +315,7 @@ internal fun GlassAlert(
     val progress = remember { Animatable(0f) }
     val shape = remember { RoundedRectangle(34.dp) }
     LaunchedEffect(isOpen) {
-        progress.animateTo(if (isOpen) 1f else 0f, spring(0.9f, 500f))
+        progress.animateTo(if (isOpen) 1f else 0f, iosSpring(0.275f, 1f))
         if (!isOpen) onClosed()
     }
     BackHandler(isOpen) { onDismiss() }
@@ -314,8 +328,8 @@ internal fun GlassAlert(
                 .padding(24.dp)
                 .widthIn(max = 320.dp)
                 .graphicsLayer {
-                    alpha = progress.value.coerceIn(0f, 1f)
-                    val scale = 1.15f - 0.15f * progress.value
+                    alpha = (2f * progress.value).coerceIn(0f, 1f)
+                    val scale = 1.16f - 0.16f * progress.value
                     scaleX = scale
                     scaleY = scale
                 }

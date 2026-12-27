@@ -1,6 +1,10 @@
 package app.wmap.ui
 
 import android.net.Network
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -8,22 +12,28 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import app.wmap.R
 import app.wmap.check.InternetResult
 import app.wmap.check.Speed
@@ -198,6 +208,55 @@ class HapticsTest {
         }
         compose.waitForIdle()
         assertEquals(listOf(HapticFeedbackType.SegmentTick), played)
+    }
+
+    @Test fun `touching a tab vibrates once`() {
+        show { List(state) }
+        compose.onNodeWithText("Перевірка").performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), played)
+    }
+
+    @Test fun `unfolding the tab bar vibrates once`() {
+        show { LongText() }
+        compose.onNodeWithText("Рядок 5").performTouchInput { swipeUp(centerY, centerY - 600f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Точки").assertDoesNotExist()
+        played.clear()
+        compose.onNodeWithContentDescription("Точки").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Точки").assertExists()
+        assertEquals(1, played.size)
+    }
+
+    @Test fun `dragging a switch over vibrates once and back does not`() {
+        var isOn by mutableStateOf(false)
+        show {
+            val haptics = rememberHaptics()
+            LocalDesignKit.current.SwitchRow("Перемикач", "", isOn) {
+                isOn = it
+                haptics.toggle(it)
+            }
+        }
+        val row = compose.onNodeWithText("Перемикач")
+        row.performTouchInput { swipe(center, center + Offset(60f, 0f)) }
+        compose.waitForIdle()
+        assertTrue(isOn)
+        assertEquals(1, played.size)
+        row.performTouchInput {
+            down(center)
+            repeat(6) { moveBy(Offset(-10f, 0f)) }
+            repeat(6) { moveBy(Offset(10f, 0f)) }
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue(isOn)
+        assertEquals(1, played.size)
+    }
+
+    @Composable
+    private fun LongText() = LazyColumn(Modifier.fillMaxSize()) {
+        items(100) { Text("Рядок $it", Modifier.height(80.dp)) }
     }
 
     @Test fun `long press vibrates once`() {
